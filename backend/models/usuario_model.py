@@ -17,3 +17,4 @@ class UsuarioModel(Base):
     role = relationship("RoleModel", back_populates="usuarios")
     mascotas = relationship("MascotaModel", back_populates="usuario")
     citas = relationship("CitaModel", back_populates="usuario")
+    ventas = relationship("VentaModel", back_populates="usuario")
