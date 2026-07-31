@@ -1,0 +1,8 @@
+# Ignorar el entorno virtual
+venv/
+__pycache__/
+
+# Ignorar variables de entorno
+.env
+env/
+.venv/

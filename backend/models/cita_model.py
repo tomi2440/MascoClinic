@@ -1,0 +1,17 @@
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime
+from sqlalchemy.orm import relationship
+from backend.database import Base
+
+
+class CitaModel(Base):
+    __tablename__ = "citas"
+
+    id_cita = Column(Integer, primary_key=True, index=True)
+    fecha_hora_cita = Column(DateTime, nullable=False)
+    motivo_cita = Column(String(100), nullable=False)
+    estado_cita = Column(Boolean, default=True)
+    id_mascota = Column(Integer, ForeignKey("mascotas.id_mascota"), nullable=False)
+    id_usuario = Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=False)
+
+    mascota = relationship("MascotaModel", back_populates="citas")
+    usuario = relationship("UsuarioModel", back_populates="citas")
