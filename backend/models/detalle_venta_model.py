@@ -1,4 +1,4 @@
-from sqlalchemy import Column, ForeignKey, Integer, Numeric
+from sqlalchemy import Column, ForeignKey, Integer, Numeric, Boolean
 from sqlalchemy.orm import relationship
 from backend.database import Base
 
@@ -13,6 +13,7 @@ class DetalleVentaModel(Base):
     )
     cantidad = Column(Integer, nullable=False)
     precio_unitario = Column(Numeric(10, 2), nullable=False)
+    estado_detalle_venta = Column(Boolean, default=True)
 
     venta = relationship("VentaModel", back_populates="detalle_ventas")
     producto_tienda = relationship(

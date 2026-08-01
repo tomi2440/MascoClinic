@@ -1,6 +1,7 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, Enum, ForeignKey, DateTime
 from sqlalchemy.orm import relationship
 from backend.database import Base
+from backend.enums import EstadoCita
 
 
 class CitaModel(Base):
@@ -9,7 +10,7 @@ class CitaModel(Base):
     id_cita = Column(Integer, primary_key=True, index=True)
     fecha_hora_cita = Column(DateTime, nullable=False)
     motivo_cita = Column(String(100), nullable=False)
-    estado_cita = Column(Boolean, default=True)
+    estado_cita = Column(Enum(EstadoCita), default=EstadoCita.PENDIENTE, nullable=False)
     id_mascota = Column(Integer, ForeignKey("mascotas.id_mascota"), nullable=False)
     id_usuario = Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=False)
 
