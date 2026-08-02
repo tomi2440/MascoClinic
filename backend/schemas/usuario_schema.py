@@ -40,6 +40,7 @@ class UsuarioCrear(UsuarioInicial):
 
 class UsuarioSalida(UsuarioInicial):
     id_usuario: int = Field(..., description="ID del usuario")
+    username_ususario: str = Field(..., description="Nombre de usuario único")
     estado_usuario: bool = Field(
         ..., description="Estado del usuario (activo/inactivo)"
     )

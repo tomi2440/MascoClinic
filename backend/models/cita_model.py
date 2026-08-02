@@ -13,6 +13,8 @@ class CitaModel(Base):
     estado_cita = Column(Enum(EstadoCita), default=EstadoCita.PENDIENTE, nullable=False)
     id_mascota = Column(Integer, ForeignKey("mascotas.id_mascota"), nullable=False)
     id_usuario = Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=False)
+    id_veterinario = Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=True)
 
     mascota = relationship("MascotaModel", back_populates="citas")
-    usuario = relationship("UsuarioModel", back_populates="citas")
+    usuario = relationship("UsuarioModel", foreign_keys=[id_usuario])
+    veterinario = relationship("UsuarioModel", foreign_keys=[id_veterinario])

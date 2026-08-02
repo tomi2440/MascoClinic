@@ -1,3 +1,4 @@
+from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 from backend.enums import EstadoCita
 from datetime import datetime
@@ -7,6 +8,9 @@ class CitaInicial(BaseModel):
     fecha_hora_cita: datetime = Field(..., description="Fecha y hora de la cita")
     id_mascota: int = Field(..., description="ID de la mascota asociada a la cita")
     id_usuario: int = Field(..., description="ID del usuario que solicita la cita")
+    id_veterinario: Optional[int] = Field(
+        None, description="ID del veterinario asignado"
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
