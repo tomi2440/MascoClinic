@@ -17,8 +17,8 @@ class RegistroMedicoService:
         registro_existente = await self.repo.obtener_por_cita(db, schema.id_cita)
         if registro_existente:
             raise ConflictError("Esta cita ya tiene un registro médico asociado.")
-
-        return await self.repo.crear(db, schema)
+        db_registro = RegistroMedicoModel(**schema.model_dump())
+        return await self.repo.crear(db, db_registro)
 
     async def obtener_registro_por_cita(self, db: AsyncSession, id_cita: int) -> RegistroMedicoModel:
         registro = await self.repo.obtener_por_cita(db, id_cita)

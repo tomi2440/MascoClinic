@@ -8,7 +8,6 @@ from backend.models.producto_tienda_model import ProductoTiendaModel
 from backend.models.venta_model import VentaModel
 from backend.models.detalle_venta_model import DetalleVentaModel
 from backend.models.registro_medico_model import RegistroMedicoModel
-from backend.models.rol_model import RoleModel
 from backend.routers import (
     usuario_router,
     mascota_router,

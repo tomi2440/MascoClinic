@@ -30,7 +30,8 @@ class CitaService:
         cita_veterinario = await self.repo.obtener_por_veterinario_y_fecha(db, schema.id_veterinario, schema.fecha_cita)
         if cita_veterinario:
             raise ConflictError("El veterinario ya tiene una cita en la misma fecha y hora.")
-        return await self.repo.crear(db, schema)
+        db_cita = CitaModel(**schema.model_dump())
+        return await self.repo.crear(db, db_cita)
 
     async def listar_citas_dia(self, db: AsyncSession, fecha: str) -> list[CitaSalida]:
         return await self.repo.obtener_citas_dia(db, fecha)

@@ -24,7 +24,7 @@ async def agregar_mascota(schema: MascotaInicial, db: AsyncSession = Depends(get
 @router.get("/", response_model=list[MascotaSalida])
 async def listar_mascotas(usuario_id: int, db: AsyncSession = Depends(get_db)):
     """
-    Lista todas las mascotas registradas en el sistema.
+    Lista todas las mascotas de un usuario especifico.
     """
     mascotas = await service.listar_mascotas_por_usuario(db, usuario_id)
     return mascotas

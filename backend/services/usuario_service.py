@@ -20,16 +20,26 @@ class UsuarioService:
         if username_existente:
             raise ConflictError("El username ya está en uso.")
         schema.password_usuario = obtener_password_hash(schema.password_usuario)
-        return await self.repo.crear(db, schema)
+        db_usuario = UsuarioModel(**schema.model_dump())
+        return await self.repo.crear(db, db_usuario)
 
     async def buscar_por_email(self, db: AsyncSession, email: str) -> UsuarioModel | None:
-        return await self.repo.obtener_por_email(db, email)
+        usuario = await self.repo.obtener_por_email(db, email)
+        if not usuario:
+            raise NotFoundError("Usuario")
+        return usuario
 
     async def buscar_por_id(self, db: AsyncSession, id: int) -> UsuarioModel | None:
-        return await self.repo.obtener_por_id(db, id)
+        usuario = await self.repo.obtener_por_id(db, id)
+        if not usuario:
+            raise NotFoundError("Usuario")
+        return usuario
 
     async def buscar_por_username(self, db: AsyncSession, username: str) -> UsuarioModel | None:
-        return await self.repo.obtener_por_username(db, username)
+        usuario = await self.repo.obtener_por_username(db, username)
+        if not usuario:
+            raise NotFoundError("Usuario")
+        return usuario
 
     async def actualizar_usuario(self, db: AsyncSession, id: int, schema: UsuarioActualizar) -> UsuarioModel:
         usuario = await self.repo.obtener_por_id(db, id)
@@ -38,7 +48,13 @@ class UsuarioService:
         return await self.repo.actualizar(db, id, schema.model_dump(exclude_unset=True))
 
     async def desactivar_usuario(self, db: AsyncSession, id: int) -> UsuarioModel | None:
+        usuario = await self.repo.obtener_por_id(db, id)
+        if not usuario:
+            raise NotFoundError("Usuario")
         return await self.repo.desactivar_usuario(db, id)
 
     async def activar_usuario(self, db: AsyncSession, id: int) -> UsuarioModel | None:
+        usuario = await self.repo.obtener_por_id(db, id)
+        if not usuario:
+            raise NotFoundError("Usuario")
         return await self.repo.activar_usuario(db, id)

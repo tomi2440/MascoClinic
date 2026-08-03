@@ -18,3 +18,4 @@ class CitaModel(Base):
     mascota = relationship("MascotaModel", back_populates="citas")
     usuario = relationship("UsuarioModel", foreign_keys=[id_usuario])
     veterinario = relationship("UsuarioModel", foreign_keys=[id_veterinario])
+    registros_medicos = relationship("RegistroMedicoModel", back_populates="citas")

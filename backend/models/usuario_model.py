@@ -1,6 +1,8 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey
+from sqlalchemy import Column, Integer, String, Boolean, Enum
+from backend.models.cita_model import CitaModel
 from sqlalchemy.orm import relationship
 from backend.database import Base
+from backend.enums import TipoRol
 
 
 class UsuarioModel(Base):
@@ -14,9 +16,8 @@ class UsuarioModel(Base):
     email_usuario = Column(String(100), unique=True, nullable=False)
     password_usuario = Column(String(100), nullable=False)
     estado_usuario = Column(Boolean, default=True)
-    role_id = Column(Integer, ForeignKey("roles.rol_id"), nullable=False)
+    role_id = Column(Enum(TipoRol), nullable=False)
 
-    role = relationship("RoleModel", back_populates="usuarios")
     mascotas = relationship("MascotaModel", back_populates="usuario")
-    citas = relationship("CitaModel", back_populates="usuario")
+    citas = relationship("CitaModel", back_populates="usuario", foreign_keys=[CitaModel.id_usuario])
     ventas = relationship("VentaModel", back_populates="usuario")

@@ -14,7 +14,8 @@ class MascotaService:
         persona = await self.usuario_repo.obtener_por_id(db, schema.id_usuario)
         if not persona:
             raise NotFoundError("Usuario")
-        return await self.repo.crear(db, schema)
+        db_mascota = MascotaModel(**schema.model_dump())
+        return await self.repo.crear(db, db_mascota)
 
     async def actualizar_mascota(self, db: AsyncSession, id_mascota: int, schema: MascotaActualizar) -> MascotaModel:
         mascota = await self.repo.obtener_por_id(db, id_mascota)
@@ -23,6 +24,9 @@ class MascotaService:
         return await self.repo.actualizar(db, mascota, schema.model_dump(exclude_unset=True))
     
     async def listar_mascotas_por_usuario(self, db: AsyncSession, usuario_id: int) -> list[MascotaModel]:
+        usuario = await self.usuario_repo.obtener_por_id(db, usuario_id)
+        if not usuario:
+            raise NotFoundError("Usuario")
         return await self.repo.obtener_por_usuario(db, usuario_id)
 
     async def desactivar_mascota(self, db: AsyncSession, id_mascota: int) -> MascotaModel:
