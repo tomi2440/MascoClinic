@@ -1,7 +1,9 @@
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, Numeric, DateTime
+from backend.models.detalle_venta_model import DetalleVentaModel
 from datetime import datetime
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, Mapped
 from backend.database import Base
+from typing import List
 
 
 class VentaModel(Base):
@@ -13,5 +15,5 @@ class VentaModel(Base):
     total_venta = Column(Numeric(10, 2), nullable=False)
     estado_venta = Column(Boolean, default=True)
 
-    detalle_ventas = relationship("DetalleVentaModel", back_populates="venta")
     usuario = relationship("UsuarioModel", back_populates="ventas")
+    detalle_ventas: Mapped[List["DetalleVentaModel"]] = relationship("DetalleVentaModel", back_populates="venta")

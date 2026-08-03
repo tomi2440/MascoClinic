@@ -2,7 +2,7 @@ from backend.repositories.repo_base import BaseRepo
 from backend.models.cita_model import CitaModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, cast, Date
-from enums import EstadoCita
+from backend.enums import EstadoCita
 from datetime import datetime
 
 

@@ -1,5 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field, EmailStr, field_validator
-from enums import TipoRol
+from backend.enums import TipoRol
 from typing import Optional
 
 class UsuarioInicial(BaseModel):

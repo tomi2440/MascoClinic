@@ -5,7 +5,7 @@ from backend.models.cita_model import CitaModel
 from backend.schemas.cita_schema import CitaCrear, CitaActualizar, CitaSalida
 from backend.core.errores import NotFoundError, ConflictError
 from sqlalchemy.ext.asyncio import AsyncSession
-from enums import EstadoCita
+from backend.enums import EstadoCita
 
 class CitaService:
     def __init__(self):

@@ -81,4 +81,11 @@ class VentaService:
         venta = await self.venta_repo.obtener_por_id(db, venta_id)
         if not venta:
             raise NotFoundError("Venta")
+        if not venta.estado_venta:
+            raise BadRequestError("Venta ya anulada")
+        for detalle in venta.detalle_ventas:
+            producto = await self.producto_repo.obtener_por_id(db, detalle.producto_id)
+            if producto:
+                producto.stock_producto += detalle.cantidad
+
         return await self.venta_repo.desactivar_venta(db, venta_id)
