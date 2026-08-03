@@ -22,10 +22,28 @@ class CitaCrear(CitaInicial):
 
 
 class CitaActualizar(BaseModel):
-    estado_cita: EstadoCita = Field(..., description="Estado de la cita")
+    fecha_hora_cita: Optional[datetime] = Field(
+        None, description="Fecha y hora de la cita"
+    )
+    id_mascota: Optional[int] = Field(
+        None, description="ID de la mascota asociada a la cita"
+    )
+    id_usuario: Optional[int] = Field(
+        None, description="ID del usuario que solicita la cita"
+    )
+    id_veterinario: Optional[int] = Field(
+        None, description="ID del veterinario asignado"
+    )
+    motivo_cita: Optional[str] = Field(
+        None, min_length=1, max_length=100, description="Motivo de la cita"
+    )
+    estado_cita: Optional[EstadoCita] = Field(
+        None,
+        description="Estado de la cita (pendiente, confirmada, cancelada, completad a)",
+    )
 
 
-class CitaRespuesta(CitaInicial):
+class CitaSalida(CitaInicial):
     id_cita: int = Field(..., description="ID de la cita")
     estado_cita: EstadoCita = Field(..., description="Estado de la cita")
 

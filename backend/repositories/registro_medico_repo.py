@@ -26,3 +26,13 @@ class RegistroMedicoRepo(BaseRepo[RegistroMedicoModel]):
             select(self.model).where(self.model.id_cita == cita_id)
         )
         return peticion.scalars().first()
+
+    async def desactivar_registro_medico(
+        self, db: AsyncSession, id: int
+    ) -> RegistroMedicoModel | None:
+        return await self.actualizar(db, id, {"estado_registro_medico": False})
+
+    async def activar_registro_medico(
+        self, db: AsyncSession, id: int
+    ) -> RegistroMedicoModel | None:
+        return await self.actualizar(db, id, {"estado_registro_medico": True})

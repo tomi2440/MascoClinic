@@ -21,3 +21,6 @@ class UsuarioRepo(BaseRepo[UsuarioModel]):
 
     async def desactivar_usuario(self, db: AsyncSession, id: int) -> UsuarioModel | None:
         return await self.actualizar(db, id, {"estado_usuario": False})
+
+    async def activar_usuario(self, db: AsyncSession, id: int) -> UsuarioModel | None:
+        return await self.actualizar(db, id, {"estado_usuario": True})

@@ -44,3 +44,18 @@ class CitaRepo(BaseRepo[CitaModel]):
 
     async def confirmar_cita(self, db: AsyncSession, id: int) -> CitaModel | None:
         return await self.actualizar(db, id, {"estado_cita": EstadoCita.CONFIRMADA})
+
+    async def obtener_por_mascota_y_fecha(
+        self, db: AsyncSession, mascota_id: int, fecha_cita: datetime
+    ) -> CitaModel | None:
+        peticion = await db.execute(
+            select(self.model).where(self.model.id_mascota == mascota_id, self.model.fecha_hora_cita == fecha_cita)
+        )
+        return peticion.scalars().first()
+    async def obtener_por_veterinario_y_fecha(
+        self, db: AsyncSession, veterinario_id: int, fecha_cita: datetime
+    ) -> CitaModel | None:
+        peticion = await db.execute(
+            select(self.model).where(self.model.id_veterinario == veterinario_id, self.model.fecha_hora_cita == fecha_cita)
+        )
+        return peticion.scalars().first()

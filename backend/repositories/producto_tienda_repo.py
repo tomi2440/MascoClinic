@@ -19,3 +19,8 @@ class ProductoTiendaRepo(BaseRepo[ProductoTiendaModel]):
         self, db: AsyncSession, id: int
     ) -> ProductoTiendaModel | None:
         return await self.actualizar(db, id, {"estado_producto": False})
+
+    async def activar_producto(
+        self, db: AsyncSession, id: int
+    ) -> ProductoTiendaModel | None:
+        return await self.actualizar(db, id, {"estado_producto": True})

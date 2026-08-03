@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field, EmailStr, field_validator
 from enums import TipoRol
+from typing import Optional
 
 class UsuarioInicial(BaseModel):
     nombre_usuario: str = Field(
@@ -46,3 +47,11 @@ class UsuarioSalida(UsuarioInicial):
     )
 
     model_config = ConfigDict(from_attributes=True)
+
+class UsuarioActualizar(BaseModel):
+    estado_usuario: Optional[bool] = Field(None, description="Estado del usuario (activo/inactivo)")
+    nombre_usuario: Optional[str] = Field(None, min_length=1, max_length=50, description="Nombre del usuario")
+    apellido_usuario: Optional[str] = Field(None, min_length=1, max_length=50, description="Apellido del usuario")
+    telefono_usuario: Optional[str] = Field(None, min_length=8, max_length=15, description="Número de teléfono del usuario")
+    gmail_usuario: Optional[EmailStr] = Field(None, description="Correo electrónico del usuario")
+    username_usuario: Optional[str] = Field(None, min_length=3, max_length=20, description="Nombre de usuario único")

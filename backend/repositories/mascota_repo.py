@@ -22,3 +22,8 @@ class MascotaRepo(BaseRepo[MascotaModel]):
         self, db: AsyncSession, id: int
     ) -> MascotaModel | None:
         return await self.actualizar(db, id, {"estado_mascota": False})
+
+    async def activar_mascota(
+        self, db: AsyncSession, id: int
+    ) -> MascotaModel | None:
+        return await self.actualizar(db, id, {"estado_mascota": True})

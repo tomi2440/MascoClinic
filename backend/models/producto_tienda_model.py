@@ -7,10 +7,10 @@ class ProductoTiendaModel(Base):
     __tablename__ = "producto_tienda"
 
     producto_id = Column(Integer, primary_key=True)
-    nombre = Column(String(100), nullable=False)
-    descripcion = Column(Text)
-    precio = Column(Numeric(10, 2), nullable=False)
-    stock = Column(Integer, nullable=False)
+    nombre_producto = Column(String(100), nullable=False)
+    descripcion_producto = Column(Text)
+    precio_producto = Column(Numeric(10, 2), nullable=False)
+    stock_producto = Column(Integer, nullable=False)
     estado_producto = Column(Boolean, default=True)
 
     detalle_ventas = relationship("DetalleVentaModel", back_populates="producto_tienda")
