@@ -1,8 +1,13 @@
-# Ignorar el entorno virtual
+# Entornos virtuales y caché de Python
 venv/
-__pycache__/
-
-# Ignorar variables de entorno
-.env
 env/
 .venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Variables de entorno y archivos locales
+.env
+.vscode/
+*.db
+*.sqlite3

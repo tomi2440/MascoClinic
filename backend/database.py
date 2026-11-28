@@ -3,7 +3,6 @@ from sqlalchemy.orm import declarative_base
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-# Creamos una clase Settings que hereda de BaseSettings para manejar la configuración de la base de datos y JWT.
 class Settings(BaseSettings):
     db_host: str = "localhost"
     db_port: int = 5432
@@ -11,25 +10,37 @@ class Settings(BaseSettings):
     db_user: str = "postgres"
     db_password: str = ""
 
-    jwt_secret_key: str = ""
+    jwt_secret_key: str = "cambiar-esta-clave-secreta-en-env"
     jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 60
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    cita_duracion_minutos: int = 30
+    cors_origins: str = (
+        "http://localhost:5500,http://127.0.0.1:5500,"
+        "http://localhost:3000,http://127.0.0.1:3000"
+    )
 
-    # Creamos una propiedad database_url que devuelve la cadena de conexión a la base de datos.
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
     @property
     def database_url(self) -> str:
-        return f"postgresql+asyncpg://{self.db_user}:{self.db_password}@{self.db_host}:{self.db_port}/{self.db_name}"
+        return (
+            f"postgresql+asyncpg://{self.db_user}:{self.db_password}"
+            f"@{self.db_host}:{self.db_port}/{self.db_name}"
+        )
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
-# Creamos una instancia de la clase Settings para poder acceder a la configuración de la base de datos y JWT.
 settings = Settings()
-# Creamos un motor de base de datos asíncrono y una sesión asíncrona para poder interactuar con la base de datos.
 engine = create_async_engine(settings.database_url)
 SessionLocal = async_sessionmaker(
     bind=engine, expire_on_commit=False, class_=AsyncSession
 )
-# Creamos una clase Base que hereda de declarative_base para poder crear tablas en la base de datos.
 Base = declarative_base()
 
 
