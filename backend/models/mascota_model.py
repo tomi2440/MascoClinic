@@ -1,5 +1,6 @@
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
+
 from backend.database import Base
 
 
@@ -15,3 +16,4 @@ class MascotaModel(Base):
     id_usuario = Column(Integer, ForeignKey("usuarios.id_usuario"), nullable=False)
 
     usuario = relationship("UsuarioModel", back_populates="mascotas")
+    citas = relationship("CitaModel", back_populates="mascota")

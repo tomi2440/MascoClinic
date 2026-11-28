@@ -15,16 +15,21 @@ class RegistroMedicoRepo(BaseRepo[RegistroMedicoModel]):
         peticion = await db.execute(
             select(self.model)
             .join(CitaModel, self.model.id_cita == CitaModel.id_cita)
-            .where(CitaModel.id_mascota == mascota_id).order_by(CitaModel.fecha_hora_cita.desc())
+            .where(
+                CitaModel.id_mascota == mascota_id,
+                self.model.estado_registro_medico.is_(True),
+            )
+            .order_by(CitaModel.fecha_hora_cita.desc())
         )
         return list(peticion.scalars().all())
 
     async def obtener_por_cita(
-        self, db: AsyncSession, cita_id: int
+        self, db: AsyncSession, cita_id: int, solo_activos: bool = False
     ) -> RegistroMedicoModel | None:
-        peticion = await db.execute(
-            select(self.model).where(self.model.id_cita == cita_id)
-        )
+        filtros = [self.model.id_cita == cita_id]
+        if solo_activos:
+            filtros.append(self.model.estado_registro_medico.is_(True))
+        peticion = await db.execute(select(self.model).where(*filtros))
         return peticion.scalars().first()
 
     async def desactivar_registro_medico(

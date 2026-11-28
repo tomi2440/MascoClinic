@@ -1,7 +1,8 @@
-from backend.repositories.repo_base import BaseRepo
-from backend.models.mascota_model import MascotaModel
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from backend.models.mascota_model import MascotaModel
+from backend.repositories.repo_base import BaseRepo
 
 
 class MascotaRepo(BaseRepo[MascotaModel]):
@@ -23,7 +24,5 @@ class MascotaRepo(BaseRepo[MascotaModel]):
     ) -> MascotaModel | None:
         return await self.actualizar(db, id, {"estado_mascota": False})
 
-    async def activar_mascota(
-        self, db: AsyncSession, id: int
-    ) -> MascotaModel | None:
+    async def activar_mascota(self, db: AsyncSession, id: int) -> MascotaModel | None:
         return await self.actualizar(db, id, {"estado_mascota": True})
