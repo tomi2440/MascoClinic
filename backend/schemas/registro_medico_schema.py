@@ -23,8 +23,19 @@ class RegistroMedicoInicial(BaseModel):
     )
 
 
-class RegistroMedicoSalida(RegistroMedicoInicial):
+class RegistroMedicoSalida(BaseModel):
     id_registro_medico: int = Field(..., description="ID del registro médico")
+    id_cita: int = Field(..., description="ID de la cita asociada al registro médico")
+    peso_mascota: float = Field(..., description="Peso de la mascota en kg")
+    temperatura_mascota: Optional[float] = Field(
+        None, description="Temperatura corporal en °C"
+    )
+    frecuencia_cardiaca: Optional[int] = Field(
+        None, description="Frecuencia cardíaca en latidos por minuto"
+    )
+    sintomas_mascota: str = Field(..., description="Síntomas de la mascota")
+    diagnostico_mascota: str = Field(..., description="Diagnóstico de la mascota")
+    tratamiento_mascota: str = Field(..., description="Tratamiento de la mascota")
     fecha_registro: datetime = Field(..., description="Fecha de creación del registro")
     estado_registro_medico: bool = Field(
         ..., description="Estado del registro médico"

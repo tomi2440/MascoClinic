@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.errores import (
@@ -55,7 +56,13 @@ class UsuarioService:
         datos["password_usuario"] = obtener_password_hash(datos["password_usuario"])
         datos["role_id"] = TipoRol.CLIENTE
         db_usuario = UsuarioModel(**datos)
-        return await self.repo.crear(db, db_usuario)
+        try:
+            return await self.repo.crear(db, db_usuario)
+        except IntegrityError:
+            await db.rollback()
+            raise ConflictError(
+                "Ya existe un usuario con el mismo email, teléfono o username."
+            )
 
     async def crear_usuario(
         self, db: AsyncSession, schema: UsuarioCrear
@@ -69,7 +76,13 @@ class UsuarioService:
         datos = schema.model_dump()
         datos["password_usuario"] = obtener_password_hash(datos["password_usuario"])
         db_usuario = UsuarioModel(**datos)
-        return await self.repo.crear(db, db_usuario)
+        try:
+            return await self.repo.crear(db, db_usuario)
+        except IntegrityError:
+            await db.rollback()
+            raise ConflictError(
+                "Ya existe un usuario con el mismo email, teléfono o username."
+            )
 
     async def autenticar_usuario(
         self, db: AsyncSession, identificador: str, password: str
@@ -127,7 +140,10 @@ class UsuarioService:
         if not usuario:
             raise NotFoundError("Usuario")
 
-        datos = schema.model_dump(exclude_unset=True)
+        datos = schema.model_dump(exclude_unset=True, exclude_none=True)
+        if not datos:
+            return usuario
+
         if actor.role_id != TipoRol.ADMIN and "estado_usuario" in datos:
             raise ForbiddenError("Solo un administrador puede cambiar el estado.")
 
@@ -138,7 +154,13 @@ class UsuarioService:
             username=datos.get("username_usuario"),
             excluir_usuario_id=id,
         )
-        actualizado = await self.repo.actualizar(db, id, datos)
+        try:
+            actualizado = await self.repo.actualizar(db, id, datos)
+        except IntegrityError:
+            await db.rollback()
+            raise ConflictError(
+                "Ya existe un usuario con el mismo email, teléfono o username."
+            )
         if not actualizado:
             raise NotFoundError("Usuario")
         return actualizado

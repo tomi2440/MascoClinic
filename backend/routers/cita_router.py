@@ -51,12 +51,15 @@ async def consultar_disponibilidad(
 async def listar_citas_dia(
     fecha: date,
     db: AsyncSession = Depends(get_db),
-    _: UsuarioModel = Depends(requerir_roles(TipoRol.VETERINARIO, TipoRol.ADMIN)),
+    current_user: UsuarioModel = Depends(
+        requerir_roles(TipoRol.VETERINARIO, TipoRol.ADMIN)
+    ),
 ):
     """
-    Lista todas las citas de un día específico (formato YYYY-MM-DD).
+    Lista las citas de un día específico (formato YYYY-MM-DD).
+    Si el usuario es veterinario, filtra únicamente sus citas asignadas.
     """
-    return await service.listar_citas_dia(db, fecha)
+    return await service.listar_citas_dia(db, fecha, current_user)
 
 
 @router.get("/pendientes", response_model=list[CitaSalida])

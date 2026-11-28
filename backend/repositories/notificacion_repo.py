@@ -1,5 +1,6 @@
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from backend.enums import TipoNotificacion
 from backend.models.notificacion_model import NotificacionModel
 from backend.repositories.repo_base import BaseRepo
@@ -40,9 +41,7 @@ class NotificacionRepo(BaseRepo[NotificacionModel]):
     ) -> NotificacionModel | None:
         return await self.actualizar(db, id_notificacion, {"leida": True})
 
-    async def marcar_todas_leidas(
-        self, db: AsyncSession, usuario_id: int
-    ) -> None:
+    async def marcar_todas_leidas(self, db: AsyncSession, usuario_id: int) -> None:
         await db.execute(
             update(self.model)
             .where(self.model.id_usuario == usuario_id, self.model.leida == False)

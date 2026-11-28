@@ -1,5 +1,6 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from backend.enums import TipoRol
 from backend.models.usuario_model import UsuarioModel
 from backend.repositories.repo_base import BaseRepo
@@ -48,7 +49,5 @@ class UsuarioRepo(BaseRepo[UsuarioModel]):
     ) -> UsuarioModel | None:
         return await self.actualizar(db, id, {"estado_usuario": False})
 
-    async def activar_usuario(
-        self, db: AsyncSession, id: int
-    ) -> UsuarioModel | None:
+    async def activar_usuario(self, db: AsyncSession, id: int) -> UsuarioModel | None:
         return await self.actualizar(db, id, {"estado_usuario": True})

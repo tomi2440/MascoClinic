@@ -1,9 +1,11 @@
-from datetime import datetime, timedelta, timezone
-from typing import Callable
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+
 import jwt
 from fastapi import Depends
 from fastapi.security import OAuth2PasswordBearer
 from passlib.context import CryptContext
+from passlib.exc import UnknownHashError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.errores import ForbiddenError, UnauthorizedError
@@ -15,11 +17,11 @@ from backend.models.usuario_model import UsuarioModel
 pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
-_FALLBACK_DEV_SECRET = "mascoclinic-dev-secret-key-no-usar-en-produccion-32b"
-
 
 def _obtener_clave_jwt() -> str:
-    return settings.jwt_secret_key or _FALLBACK_DEV_SECRET
+    if not settings.jwt_secret_key:
+        raise RuntimeError("JWT_SECRET_KEY no está configurada.")
+    return settings.jwt_secret_key
 
 
 def obtener_password_hash(password: str) -> str:
@@ -27,21 +29,20 @@ def obtener_password_hash(password: str) -> str:
 
 
 def verificar_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    if not hashed_password:
+        return False
+    try:
+        return pwd_context.verify(plain_password, hashed_password)
+    except (UnknownHashError, ValueError, TypeError):
+        return False
 
 
-def crear_access_token(
-    data: dict, expires_delta: timedelta | None = None
-) -> str:
+def crear_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     to_encode = data.copy()
-    ahora = datetime.now(timezone.utc)
-    expira = ahora + (
-        expires_delta or timedelta(minutes=settings.jwt_expire_minutes)
-    )
+    ahora = datetime.now(UTC)
+    expira = ahora + (expires_delta or timedelta(minutes=settings.jwt_expire_minutes))
     to_encode.update({"iat": ahora, "exp": expira})
-    return jwt.encode(
-        to_encode, _obtener_clave_jwt(), algorithm=settings.jwt_algorithm
-    )
+    return jwt.encode(to_encode, _obtener_clave_jwt(), algorithm=settings.jwt_algorithm)
 
 
 def decodificar_access_token(token: str) -> dict:

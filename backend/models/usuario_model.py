@@ -1,5 +1,6 @@
-from sqlalchemy import Column, Integer, String, Boolean, Enum
+from sqlalchemy import Boolean, Column, Enum, Integer, String
 from sqlalchemy.orm import relationship
+
 from backend.database import Base
 from backend.enums import TipoRol
 from backend.models.cita_model import CitaModel

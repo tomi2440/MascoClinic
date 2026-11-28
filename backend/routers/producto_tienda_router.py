@@ -73,12 +73,12 @@ async def listar_alertas_stock(
 async def mostrar_producto_por_id(
     producto_id: int,
     db: AsyncSession = Depends(get_db),
-    _: UsuarioModel = Depends(get_current_user),
+    current_user: UsuarioModel = Depends(get_current_user),
 ):
     """
     Muestra un producto por su ID.
     """
-    return await service.obtener_producto_por_id(db, producto_id)
+    return await service.obtener_producto_por_id(db, producto_id, current_user)
 
 
 @router.patch("/{producto_id}", response_model=ProductoTiendaSalida)

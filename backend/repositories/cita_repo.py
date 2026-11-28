@@ -17,16 +17,22 @@ class CitaRepo(BaseRepo[CitaModel]):
         super().__init__(CitaModel)
 
     async def obtener_citas_dia(
-        self, db: AsyncSession, fecha: date
+        self,
+        db: AsyncSession,
+        fecha: date,
+        veterinario_id: int | None = None,
     ) -> list[CitaModel]:
         inicio = datetime(fecha.year, fecha.month, fecha.day, tzinfo=timezone.utc)
         fin = inicio + timedelta(days=1)
+        filtros = [
+            self.model.fecha_hora_cita >= inicio,
+            self.model.fecha_hora_cita < fin,
+        ]
+        if veterinario_id is not None:
+            filtros.append(self.model.id_veterinario == veterinario_id)
         peticion = await db.execute(
             select(self.model)
-            .where(
-                self.model.fecha_hora_cita >= inicio,
-                self.model.fecha_hora_cita < fin,
-            )
+            .where(*filtros)
             .order_by(self.model.fecha_hora_cita.asc())
         )
         return list(peticion.scalars().all())
@@ -134,9 +140,3 @@ class CitaRepo(BaseRepo[CitaModel]):
             .order_by(self.model.fecha_hora_cita.asc())
         )
         return list(peticion.scalars().all())
-
-    async def confirmar_cita(self, db: AsyncSession, id: int) -> CitaModel | None:
-        return await self.actualizar(db, id, {"estado_cita": EstadoCita.CONFIRMADA})
-
-    async def marcar_completada(self, db: AsyncSession, id: int) -> CitaModel | None:
-        return await self.actualizar(db, id, {"estado_cita": EstadoCita.COMPLETADA})

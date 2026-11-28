@@ -1,5 +1,6 @@
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from backend.enums import TipoMovimiento
 from backend.models.movimiento_inventario_model import MovimientoInventarioModel
 from backend.repositories.repo_base import BaseRepo
 
@@ -25,3 +26,35 @@ class MovimientoInventarioRepo(BaseRepo[MovimientoInventarioModel]):
             .order_by(self.model.fecha_movimiento.desc())
         )
         return list(peticion.scalars().all())
+
+    async def obtener_totales_stock(self, db: AsyncSession) -> tuple[int, int]:
+        stmt = select(
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            self.model.tipo_movimiento.in_(
+                                [TipoMovimiento.ENTRADA, TipoMovimiento.ANULACION]
+                            ),
+                            self.model.cantidad,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            self.model.tipo_movimiento == TipoMovimiento.SALIDA,
+                            self.model.cantidad,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ),
+        )
+        fila = (await db.execute(stmt)).one()
+        return int(fila[0] or 0), int(fila[1] or 0)

@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.errores import BadRequestError, NotFoundError
-from backend.enums import TipoMovimiento
+from backend.enums import TipoMovimiento, TipoRol
 from backend.models.movimiento_inventario_model import MovimientoInventarioModel
 from backend.models.producto_tienda_model import ProductoTiendaModel
 from backend.models.usuario_model import UsuarioModel
@@ -56,10 +56,15 @@ class ProductoTiendaService:
         return db_producto
 
     async def obtener_producto_por_id(
-        self, db: AsyncSession, producto_id: int
+        self, db: AsyncSession, producto_id: int, actor: UsuarioModel
     ) -> ProductoTiendaModel:
         producto = await self.repo.obtener_por_id(db, producto_id)
         if not producto:
+            raise NotFoundError("Producto")
+        if (
+            actor.role_id not in (TipoRol.FINANZAS, TipoRol.ADMIN)
+            and not producto.estado_producto
+        ):
             raise NotFoundError("Producto")
         return producto
 
@@ -84,8 +89,11 @@ class ProductoTiendaService:
         if not producto:
             raise NotFoundError("Producto")
 
+        datos = schema.model_dump(exclude_unset=True, exclude_none=True)
+        if not datos:
+            return producto
+
         stock_anterior = producto.stock_producto
-        datos = schema.model_dump(exclude_unset=True)
         for llave, valor in datos.items():
             setattr(producto, llave, valor)
 

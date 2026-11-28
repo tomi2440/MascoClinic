@@ -161,6 +161,7 @@ class CitaService:
         horarios_disponibles: list[str] = []
         horarios_ocupados: list[str] = []
 
+        ahora_utc = datetime.now(timezone.utc)
         cursor = datetime(fecha.year, fecha.month, fecha.day, 8, 0, tzinfo=timezone.utc)
         fin_jornada = datetime(
             fecha.year, fecha.month, fecha.day, 18, 0, tzinfo=timezone.utc
@@ -174,7 +175,7 @@ class CitaService:
             etiqueta = cursor.strftime("%H:%M")
             if ocupado:
                 horarios_ocupados.append(etiqueta)
-            else:
+            elif cursor > ahora_utc:
                 horarios_disponibles.append(etiqueta)
             cursor += ventana
 
@@ -186,9 +187,14 @@ class CitaService:
         )
 
     async def listar_citas_dia(
-        self, db: AsyncSession, fecha: date
+        self, db: AsyncSession, fecha: date, actor: UsuarioModel
     ) -> list[CitaModel]:
-        return await self.repo.obtener_citas_dia(db, fecha)
+        veterinario_id = (
+            actor.id_usuario if actor.role_id == TipoRol.VETERINARIO else None
+        )
+        return await self.repo.obtener_citas_dia(
+            db, fecha, veterinario_id=veterinario_id
+        )
 
     async def listar_citas_pendientes(
         self, db: AsyncSession, actor: UsuarioModel
@@ -230,6 +236,8 @@ class CitaService:
             raise ConflictError("Solo se pueden confirmar citas pendientes.")
 
         cita.estado_cita = EstadoCita.CONFIRMADA
+        cita.fecha_propuesta = None
+        cita.propuesta_por_id = None
         await self.notificacion_service.crear_notificacion(
             db,
             cita.id_usuario,
@@ -275,6 +283,8 @@ class CitaService:
                 f"{fecha_prop_utc.strftime('%Y-%m-%d %H:%M')}."
             )
         else:
+            cita.fecha_propuesta = None
+            cita.propuesta_por_id = None
             texto_extra = ""
 
         destinatario_id = (
@@ -350,12 +360,15 @@ class CitaService:
         if not cita:
             raise NotFoundError("Cita")
 
-        if cita.fecha_propuesta is None:
-            raise BadRequestError("Esta cita no tiene una fecha propuesta pendiente.")
-
         es_participante = actor.id_usuario in (cita.id_usuario, cita.id_veterinario)
         if actor.role_id != TipoRol.ADMIN and not es_participante:
             raise ForbiddenError("No tienes permiso para aceptar esta reprogramación.")
+
+        if cita.estado_cita == EstadoCita.COMPLETADA:
+            raise ConflictError("No se puede reprogramar una cita completada.")
+
+        if cita.fecha_propuesta is None:
+            raise BadRequestError("Esta cita no tiene una fecha propuesta pendiente.")
 
         if (
             actor.role_id != TipoRol.ADMIN
@@ -378,6 +391,7 @@ class CitaService:
         proponente_id = cita.propuesta_por_id
         cita.fecha_hora_cita = nueva_fecha_utc
         cita.estado_cita = EstadoCita.CONFIRMADA
+        cita.motivo_cancelacion = None
         cita.fecha_propuesta = None
         cita.propuesta_por_id = None
 
@@ -414,7 +428,10 @@ class CitaService:
         if cita.estado_cita != EstadoCita.PENDIENTE:
             raise ConflictError("Solo se pueden actualizar citas pendientes.")
 
-        datos = schema.model_dump(exclude_unset=True)
+        datos = schema.model_dump(exclude_unset=True, exclude_none=True)
+        if not datos:
+            return cita
+
         nueva_fecha = normalizar_utc(
             datos.get("fecha_hora_cita", cita.fecha_hora_cita)
         )

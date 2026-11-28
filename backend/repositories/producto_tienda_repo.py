@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from backend.models.producto_tienda_model import ProductoTiendaModel
 from backend.repositories.repo_base import BaseRepo
@@ -37,6 +37,24 @@ class ProductoTiendaRepo(BaseRepo[ProductoTiendaModel]):
             .order_by(self.model.stock_producto.asc())
         )
         return list(peticion.scalars().all())
+
+    async def obtener_resumen_alertas_stock(
+        self, db: AsyncSession
+    ) -> tuple[int, int]:
+        stmt = select(
+            func.count(
+                case(
+                    (
+                        (self.model.stock_producto > 0)
+                        & (self.model.stock_producto <= self.model.stock_minimo),
+                        1,
+                    )
+                )
+            ),
+            func.count(case((self.model.stock_producto == 0, 1))),
+        ).where(self.model.estado_producto.is_(True))
+        fila = (await db.execute(stmt)).one()
+        return int(fila[0] or 0), int(fila[1] or 0)
 
     async def desactivar_producto(
         self, db: AsyncSession, id: int

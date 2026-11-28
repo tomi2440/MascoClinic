@@ -23,7 +23,7 @@ class MascotaSalida(BaseModel):
     nombre_mascota: str = Field(..., description="Nombre de la mascota")
     especie_mascota: str = Field(..., description="Especie de la mascota")
     raza_mascota: str = Field(..., description="Raza de la mascota")
-    edad_mascota: int = Field(..., ge=0, description="Edad de la mascota en años")
+    edad_mascota: int = Field(..., description="Edad de la mascota en años")
     id_usuario: int = Field(..., description="ID del usuario propietario de la mascota")
     estado_mascota: bool = Field(
         ..., description="Estado de la mascota (activo/inactivo)"

@@ -17,8 +17,17 @@ class ProductoTiendaInicial(BaseModel):
     )
 
 
-class ProductoTiendaSalida(ProductoTiendaInicial):
+class ProductoTiendaSalida(BaseModel):
     producto_id: int = Field(..., description="ID del producto")
+    nombre_producto: str = Field(..., description="Nombre del producto")
+    descripcion_producto: Optional[str] = Field(
+        None, description="Descripción del producto"
+    )
+    precio_producto: Decimal = Field(..., description="Precio del producto")
+    stock_producto: int = Field(..., description="Cantidad disponible en stock")
+    stock_minimo: int = Field(
+        ..., description="Umbral mínimo para generar alertas de stock bajo"
+    )
     estado_producto: bool = Field(
         ..., description="Estado del producto (activo/inactivo)"
     )

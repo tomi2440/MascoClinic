@@ -135,13 +135,13 @@ class VentaService:
     async def anular_venta(
         self, db: AsyncSession, venta_id: int, actor: UsuarioModel
     ) -> VentaModel:
-        venta = await self.venta_repo.obtener_por_id(db, venta_id)
+        venta = await self.venta_repo.obtener_por_id_con_bloqueo(db, venta_id)
         if not venta:
             raise NotFoundError("Venta")
         if not venta.estado_venta:
             raise BadRequestError("La venta ya se encuentra anulada.")
 
-        for detalle in venta.detalle_ventas:
+        for detalle in sorted(venta.detalle_ventas, key=lambda d: d.producto_id):
             producto = await self.producto_repo.obtener_por_id_con_bloqueo(
                 db, detalle.producto_id
             )
@@ -156,6 +156,7 @@ class VentaService:
                         motivo=f"Anulación de venta #{venta.venta_id}",
                     )
                 )
+            detalle.estado_detalle_venta = False
 
         venta.estado_venta = False
         await db.commit()
@@ -172,31 +173,23 @@ class VentaService:
     async def obtener_resumen_financiero(
         self, db: AsyncSession
     ) -> ResumenFinancieroSalida:
-        ventas = await self.venta_repo.obtener_todas(db)
-        movimientos = await self.movimiento_repo.obtener_todos_ordenados(db)
-        alertas = await self.producto_repo.obtener_productos_alerta_stock(db)
-
-        ventas_activas = [v for v in ventas if v.estado_venta]
-        ventas_anuladas = [v for v in ventas if not v.estado_venta]
-        ingresos_totales = sum(
-            (Decimal(str(v.total_venta)) for v in ventas_activas), Decimal("0.00")
-        )
-        total_entradas = sum(
-            m.cantidad
-            for m in movimientos
-            if m.tipo_movimiento in (TipoMovimiento.ENTRADA, TipoMovimiento.ANULACION)
-        )
-        total_salidas = sum(
-            m.cantidad
-            for m in movimientos
-            if m.tipo_movimiento == TipoMovimiento.SALIDA
-        )
-        productos_agotados = sum(1 for p in alertas if p.stock_producto == 0)
-        productos_stock_bajo = sum(1 for p in alertas if p.stock_producto > 0)
+        (
+            total_ventas_activas,
+            total_ventas_anuladas,
+            ingresos_totales,
+        ) = await self.venta_repo.obtener_resumen_ventas(db)
+        (
+            total_entradas,
+            total_salidas,
+        ) = await self.movimiento_repo.obtener_totales_stock(db)
+        (
+            productos_stock_bajo,
+            productos_agotados,
+        ) = await self.producto_repo.obtener_resumen_alertas_stock(db)
 
         return ResumenFinancieroSalida(
-            total_ventas_activas=len(ventas_activas),
-            total_ventas_anuladas=len(ventas_anuladas),
+            total_ventas_activas=total_ventas_activas,
+            total_ventas_anuladas=total_ventas_anuladas,
             ingresos_totales=ingresos_totales,
             total_entradas_stock=total_entradas,
             total_salidas_stock=total_salidas,

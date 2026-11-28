@@ -1,4 +1,5 @@
-from sqlalchemy import select
+from decimal import Decimal
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from backend.models.venta_model import VentaModel
@@ -17,6 +18,19 @@ class VentaRepo(BaseRepo[VentaModel]):
             .options(selectinload(self.model.detalle_ventas))
             .where(self.model.venta_id == id)
         )
+        return peticion.scalars().first()
+
+    async def obtener_por_id_con_bloqueo(
+        self, db: AsyncSession, id: int
+    ) -> VentaModel | None:
+        stmt = (
+            select(self.model)
+            .options(selectinload(self.model.detalle_ventas))
+            .where(self.model.venta_id == id)
+        )
+        if db.bind is not None and db.bind.dialect.name == "postgresql":
+            stmt = stmt.with_for_update()
+        peticion = await db.execute(stmt)
         return peticion.scalars().first()
 
     async def obtener_todas(self, db: AsyncSession) -> list[VentaModel]:
@@ -38,12 +52,24 @@ class VentaRepo(BaseRepo[VentaModel]):
         )
         return list(peticion.scalars().all())
 
-    async def desactivar_venta(
-        self, db: AsyncSession, id: int
-    ) -> VentaModel | None:
-        venta = await self.obtener_por_id(db, id)
-        if not venta:
-            return None
-        venta.estado_venta = False
-        await db.commit()
-        return await self.obtener_por_id(db, id)
+    async def obtener_resumen_ventas(
+        self, db: AsyncSession
+    ) -> tuple[int, int, Decimal]:
+        stmt = select(
+            func.count(case((self.model.estado_venta.is_(True), 1))),
+            func.count(case((self.model.estado_venta.is_(False), 1))),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (self.model.estado_venta.is_(True), self.model.total_venta),
+                        else_=Decimal("0.00"),
+                    )
+                ),
+                Decimal("0.00"),
+            ),
+        )
+        fila = (await db.execute(stmt)).one()
+        activas = int(fila[0] or 0)
+        anuladas = int(fila[1] or 0)
+        ingresos = Decimal(str(fila[2] or 0)).quantize(Decimal("0.01"))
+        return activas, anuladas, ingresos

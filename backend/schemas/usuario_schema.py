@@ -69,12 +69,26 @@ class UsuarioCrear(UsuarioInicial):
         return _validar_complejidad_password(value)
 
 
-class UsuarioSalida(UsuarioInicial):
+class UsuarioSalida(BaseModel):
     id_usuario: int = Field(..., description="ID del usuario")
     username_usuario: str = Field(..., description="Nombre de usuario único")
+    nombre_usuario: str = Field(..., description="Nombre del usuario")
+    apellido_usuario: str = Field(..., description="Apellido del usuario")
+    telefono_usuario: str = Field(..., description="Número de teléfono del usuario")
+    email_usuario: str = Field(..., description="Correo electrónico del usuario")
+    role_id: TipoRol = Field(..., description="Rol del usuario")
     estado_usuario: bool = Field(
         ..., description="Estado del usuario (activo/inactivo)"
     )
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class VeterinarioPublicoSalida(BaseModel):
+    id_usuario: int = Field(..., description="ID del veterinario")
+    nombre_usuario: str = Field(..., description="Nombre del veterinario")
+    apellido_usuario: str = Field(..., description="Apellido del veterinario")
+    role_id: TipoRol = Field(..., description="Rol del usuario")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -90,7 +104,7 @@ class UsuarioActualizar(BaseModel):
         None, min_length=1, max_length=50, description="Apellido del usuario"
     )
     telefono_usuario: Optional[str] = Field(
-        None, min_length=8, max_length=15, description="Número de teléfono del usuario"
+        None, min_length=10, max_length=15, description="Número de teléfono del usuario"
     )
     email_usuario: Optional[EmailStr] = Field(
         None, description="Correo electrónico del usuario"

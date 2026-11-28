@@ -9,6 +9,7 @@ from backend.schemas.usuario_schema import (
     UsuarioActualizar,
     UsuarioCrear,
     UsuarioSalida,
+    VeterinarioPublicoSalida,
 )
 from backend.services.usuario_service import UsuarioService
 
@@ -39,7 +40,7 @@ async def listar_usuarios(
     return await service.listar_usuarios(db)
 
 
-@router.get("/veterinarios", response_model=list[UsuarioSalida])
+@router.get("/veterinarios", response_model=list[VeterinarioPublicoSalida])
 async def listar_veterinarios(
     db: AsyncSession = Depends(get_db),
     _: UsuarioModel = Depends(get_current_user),

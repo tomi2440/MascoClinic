@@ -1,6 +1,8 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
+
 from backend.database import Base
 from backend.enums import TipoNotificacion
 
@@ -15,7 +17,7 @@ class NotificacionModel(Base):
     leida = Column(Boolean, default=False, nullable=False)
     fecha_creacion = Column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
         nullable=False,
     )
 

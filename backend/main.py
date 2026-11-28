@@ -30,7 +30,10 @@ from backend.routers import (
 async def lifespan(app: FastAPI):
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    yield
+    try:
+        yield
+    finally:
+        await engine.dispose()
 
 
 app = FastAPI(title="Mascoclinic API", version="1.1.0", lifespan=lifespan)

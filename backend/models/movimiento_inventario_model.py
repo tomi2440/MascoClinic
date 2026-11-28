@@ -1,6 +1,8 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
 from sqlalchemy import Column, DateTime, Enum, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
+
 from backend.database import Base
 from backend.enums import TipoMovimiento
 
@@ -18,11 +20,9 @@ class MovimientoInventarioModel(Base):
     motivo = Column(String(255), nullable=True)
     fecha_movimiento = Column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
         nullable=False,
     )
 
-    producto_tienda = relationship(
-        "ProductoTiendaModel", back_populates="movimientos"
-    )
+    producto_tienda = relationship("ProductoTiendaModel", back_populates="movimientos")
     usuario = relationship("UsuarioModel")

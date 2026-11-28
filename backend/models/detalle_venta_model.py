@@ -1,5 +1,6 @@
-from sqlalchemy import Column, ForeignKey, Integer, Numeric, Boolean
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, Numeric
 from sqlalchemy.orm import relationship
+
 from backend.database import Base
 
 

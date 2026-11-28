@@ -1,3 +1,4 @@
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.core.errores import ConflictError, ForbiddenError, NotFoundError
@@ -49,7 +50,13 @@ class RegistroMedicoService:
         db_registro = RegistroMedicoModel(**schema.model_dump())
         db.add(db_registro)
         cita.estado_cita = EstadoCita.COMPLETADA
-        await db.commit()
+        cita.fecha_propuesta = None
+        cita.propuesta_por_id = None
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+            raise ConflictError("Esta cita ya tiene un registro médico asociado.")
         await db.refresh(db_registro)
         return db_registro
 
@@ -66,7 +73,10 @@ class RegistroMedicoService:
         ):
             raise ForbiddenError("No tienes permiso para ver este registro médico.")
 
-        registro = await self.repo.obtener_por_cita(db, id_cita)
+        solo_activos = actor.role_id not in (TipoRol.ADMIN, TipoRol.VETERINARIO)
+        registro = await self.repo.obtener_por_cita(
+            db, id_cita, solo_activos=solo_activos
+        )
         if not registro:
             raise NotFoundError("Registro médico")
         return registro
@@ -109,9 +119,11 @@ class RegistroMedicoService:
                 "Solo el veterinario asignado o un administrador puede editar este registro."
             )
 
-        actualizado = await self.repo.actualizar(
-            db, id_registro, schema.model_dump(exclude_unset=True)
-        )
+        datos = schema.model_dump(exclude_unset=True, exclude_none=True)
+        if not datos:
+            return registro
+
+        actualizado = await self.repo.actualizar(db, id_registro, datos)
         if not actualizado:
             raise NotFoundError("Registro médico")
         return actualizado

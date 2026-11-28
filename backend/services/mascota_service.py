@@ -59,9 +59,11 @@ class MascotaService:
             and mascota.id_usuario != actor.id_usuario
         ):
             raise ForbiddenError("Solo el propietario o un administrador puede editar esta mascota.")
-        actualizada = await self.repo.actualizar(
-            db, id_mascota, schema.model_dump(exclude_unset=True)
-        )
+        datos = schema.model_dump(exclude_unset=True, exclude_none=True)
+        if not datos:
+            return mascota
+
+        actualizada = await self.repo.actualizar(db, id_mascota, datos)
         if not actualizada:
             raise NotFoundError("Mascota")
         return actualizada

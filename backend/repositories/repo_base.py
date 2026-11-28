@@ -1,12 +1,13 @@
-from typing import Generic, TypeVar, Type
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Generic, TypeVar
+
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 TipoModelo = TypeVar("TipoModelo")
 
 
 class BaseRepo(Generic[TipoModelo]):
-    def __init__(self, model: Type[TipoModelo]):
+    def __init__(self, model: type[TipoModelo]):
         self.model = model
 
     async def obtener_por_id(self, db: AsyncSession, id: int) -> TipoModelo | None:
