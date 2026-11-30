@@ -113,6 +113,17 @@ textarea:disabled {
 }
 
 /* Utilidades */
+.icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.text-right {
+  text-align: right;
+}
+
 .text-muted {
   color: var(--color-text-muted);
 }

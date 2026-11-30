@@ -31,6 +31,8 @@ export async function renderFinanzasDashboardView(container) {
   let movimientos = [];
   let productos = [];
   let ventas = [];
+  let recentVentas = [];
+  let filteredCustomerId = null;
   let movFilter = "todos";
   const productMap = new Map();
 
@@ -57,10 +59,12 @@ export async function renderFinanzasDashboardView(container) {
       const settledVentas = await Promise.allSettled(
         ventaIds.map((id) => ventaService.obtenerPorId(id))
       );
-      ventas = settledVentas
+      recentVentas = settledVentas
         .filter((r) => r.status === "fulfilled" && r.value)
         .map((r) => r.value)
         .sort((a, b) => b.venta_id - a.venta_id);
+      ventas = [...recentVentas];
+      filteredCustomerId = null;
 
       draw();
     } catch (err) {
@@ -95,21 +99,31 @@ export async function renderFinanzasDashboardView(container) {
           </div>
           <div class="flex justify-between gap-2">
             <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
-            <button type="submit" class="btn btn-primary">Registrar entrada</button>
+            <button type="submit" id="dash-rep-submit" class="btn btn-primary">Registrar entrada</button>
           </div>
         </form>
       `,
       onMount(dialog, close) {
         const form = dialog.querySelector("#dash-reponer-form");
         const errBox = dialog.querySelector("#dash-reponer-err");
+        const submitBtn = dialog.querySelector("#dash-rep-submit");
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
           errBox.classList.add("hidden");
           const fd = new FormData(form);
+          const cantidadRaw = String(fd.get("cantidad") ?? "").trim();
+          const cantidad = Number(cantidadRaw);
+          const motivo = String(fd.get("motivo") || "").trim();
+          if (cantidadRaw === "" || !Number.isInteger(cantidad) || cantidad <= 0 || !motivo) {
+            errBox.textContent = "Ingresa una cantidad entera mayor a 0 y un motivo válido.";
+            errBox.classList.remove("hidden");
+            return;
+          }
+          submitBtn.disabled = true;
           try {
             await productoService.reponer(alerta.producto_id, {
-              cantidad: Number(fd.get("cantidad")),
-              motivo: String(fd.get("motivo") || "Reposición de inventario").trim(),
+              cantidad,
+              motivo,
             });
             showToast(`Stock repuesto para "${alerta.nombre_producto}".`, "success");
             close();
@@ -118,6 +132,8 @@ export async function renderFinanzasDashboardView(container) {
           } catch (err) {
             errBox.textContent = err.message;
             errBox.classList.remove("hidden");
+          } finally {
+            submitBtn.disabled = false;
           }
         });
       },
@@ -178,7 +194,8 @@ export async function renderFinanzasDashboardView(container) {
            <button type="button" class="btn btn-danger" id="modal-anular-venta-btn">Anular venta y restaurar stock</button>`
         : `<button type="button" class="btn btn-secondary" data-modal-close>Cerrar</button>`,
       onMount(dialog, close) {
-        dialog.querySelector("#modal-anular-venta-btn")?.addEventListener("click", async () => {
+        const cancelBtn = dialog.querySelector("#modal-anular-venta-btn");
+        cancelBtn?.addEventListener("click", async () => {
           if (
             !window.confirm(
               `¿Anular la venta #${venta.venta_id}? Esta acción restaurará el stock de todos sus productos.`
@@ -186,6 +203,7 @@ export async function renderFinanzasDashboardView(container) {
           ) {
             return;
           }
+          cancelBtn.disabled = true;
           try {
             await ventaService.anular(venta.venta_id);
             showToast(`Venta #${venta.venta_id} anulada y stock restaurado.`, "success");
@@ -194,6 +212,8 @@ export async function renderFinanzasDashboardView(container) {
             notificationsController.refresh();
           } catch (err) {
             showToast(err.message, "error");
+          } finally {
+            cancelBtn.disabled = false;
           }
         });
       },
@@ -226,7 +246,7 @@ export async function renderFinanzasDashboardView(container) {
         alertas.length > 0
           ? `<div class="alert alert-danger mb-4 flex-wrap">
                <div>
-                 <strong>${icons.alert} Atención: ${alertas.length} producto(s) requieren reposición de stock</strong>
+                 <strong class="flex items-center gap-2">${icons.alert} Atención: ${alertas.length} producto(s) requieren reposición de stock</strong>
                  <div class="flex flex-wrap gap-2 mt-2">
                    ${alertas
                      .map(
@@ -288,11 +308,23 @@ export async function renderFinanzasDashboardView(container) {
                 <button type="submit" class="btn btn-secondary btn-sm">Ver</button>
               </form>
               <form id="lookup-user-sales-form" class="flex gap-1">
-                <input id="lookup-user-sales-id" type="number" min="1" class="form-control" style="width: 115px;" placeholder="Cliente ID" required />
+                <input id="lookup-user-sales-id" type="number" min="1" class="form-control" style="width: 115px;" placeholder="Cliente ID" value="${
+                  filteredCustomerId ?? ""
+                }" required />
                 <button type="submit" class="btn btn-secondary btn-sm">Historial</button>
               </form>
             </div>
           </div>
+          ${
+            filteredCustomerId !== null
+              ? `<div class="alert alert-info items-center flex-wrap" style="margin: var(--space-3) var(--space-4) 0;">
+                   <span>Mostrando historial de ventas del <strong>Cliente #${filteredCustomerId}</strong> (${ventas.length}).</span>
+                   <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-sales-filter">
+                     Volver a ventas recientes
+                   </button>
+                 </div>`
+              : ""
+          }
           <div class="table-responsive">
             ${
               ventas.length === 0
@@ -432,6 +464,7 @@ export async function renderFinanzasDashboardView(container) {
         if (!window.confirm(`¿Anular la venta #${id} y devolver el stock al inventario?`)) {
           return;
         }
+        btn.disabled = true;
         try {
           await ventaService.anular(id);
           showToast(`Venta #${id} anulada correctamente.`, "success");
@@ -439,8 +472,16 @@ export async function renderFinanzasDashboardView(container) {
           notificationsController.refresh();
         } catch (err) {
           showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
         }
       });
+    });
+
+    document.getElementById("btn-reset-sales-filter")?.addEventListener("click", () => {
+      filteredCustomerId = null;
+      ventas = [...recentVentas];
+      draw();
     });
 
     document.getElementById("lookup-sale-form")?.addEventListener("submit", async (e) => {
@@ -465,6 +506,7 @@ export async function renderFinanzasDashboardView(container) {
           showToast(`El usuario #${userId} no registra compras.`, "info");
           return;
         }
+        filteredCustomerId = userId;
         ventas = userSales.sort((a, b) => b.venta_id - a.venta_id);
         showToast(`Mostrando ${ventas.length} venta(s) del cliente #${userId}.`, "info");
         draw();

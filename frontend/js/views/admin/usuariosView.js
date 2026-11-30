@@ -226,6 +226,27 @@ export async function renderAdminUsuariosView(container) {
             email_usuario: String(fd.email_usuario || "").trim(),
           };
 
+          if (!payload.nombre_usuario || !payload.apellido_usuario) {
+            errBox.textContent = "Nombre y apellido son obligatorios.";
+            errBox.classList.remove("hidden");
+            return;
+          }
+          if (!validateUsername(payload.username_usuario)) {
+            errBox.textContent = "El usuario debe tener entre 3 y 20 caracteres.";
+            errBox.classList.remove("hidden");
+            return;
+          }
+          if (!validatePhone(payload.telefono_usuario)) {
+            errBox.textContent = "El teléfono debe tener entre 10 y 15 caracteres.";
+            errBox.classList.remove("hidden");
+            return;
+          }
+          if (!validateEmail(payload.email_usuario)) {
+            errBox.textContent = "Ingresa un correo electrónico válido.";
+            errBox.classList.remove("hidden");
+            return;
+          }
+
           submitBtn.disabled = true;
           try {
             const updated = await usuarioService.actualizar(targetUser.id_usuario, payload);
@@ -246,16 +267,9 @@ export async function renderAdminUsuariosView(container) {
     });
   }
 
-  function draw() {
-    const counts = {
-      total: users.length,
-      activos: users.filter((u) => u.estado_usuario).length,
-      veterinarios: users.filter((u) => u.role_id === "veterinario").length,
-      clientes: users.filter((u) => u.role_id === "cliente").length,
-    };
-
-    const filtered = users.filter((u) => {
-      const q = searchQuery.trim().toLowerCase();
+  function getFilteredUsers() {
+    const q = searchQuery.trim().toLowerCase();
+    return users.filter((u) => {
       const matchSearch =
         !q ||
         u.nombre_usuario.toLowerCase().includes(q) ||
@@ -268,6 +282,124 @@ export async function renderAdminUsuariosView(container) {
         (statusFilter === "activos" ? u.estado_usuario : !u.estado_usuario);
       return matchSearch && matchRole && matchStatus;
     });
+  }
+
+  function renderUsersTable() {
+    const tableWrap = document.getElementById("admin-users-table-wrap");
+    if (!tableWrap) return;
+
+    const filtered = getFilteredUsers();
+    tableWrap.innerHTML =
+      filtered.length === 0
+        ? `<div class="empty-state">${icons.users}<h3>No se encontraron usuarios</h3></div>`
+        : `<table class="table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Nombre completo</th>
+                <th>Usuario / Correo</th>
+                <th>Teléfono</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered
+                .map(
+                  (u) => `
+                <tr>
+                  <td>#${u.id_usuario}</td>
+                  <td class="font-semibold">
+                    ${escapeHtml(u.nombre_usuario)} ${escapeHtml(u.apellido_usuario)}
+                    ${
+                      u.id_usuario === currentUser.id_usuario
+                        ? `<span class="badge badge-info">Tú</span>`
+                        : ""
+                    }
+                  </td>
+                  <td>
+                    <div class="text-sm font-mono">${escapeHtml(u.username_usuario)}</div>
+                    <div class="text-xs text-muted">${escapeHtml(u.email_usuario)}</div>
+                  </td>
+                  <td class="text-sm">${escapeHtml(u.telefono_usuario)}</td>
+                  <td>
+                    <span class="badge badge-neutral">${escapeHtml(
+                      ROLE_LABELS[u.role_id] || u.role_id
+                    )}</span>
+                  </td>
+                  <td>
+                    <span class="badge ${u.estado_usuario ? "badge-success" : "badge-danger"}">
+                      ${u.estado_usuario ? "Activo" : "Inactivo"}
+                    </span>
+                  </td>
+                  <td>
+                    <div class="flex flex-wrap gap-1">
+                      <button type="button" class="btn btn-secondary btn-sm" data-edit-user="${u.id_usuario}">
+                        Editar
+                      </button>
+                      ${
+                        u.estado_usuario
+                          ? `<button type="button" class="btn btn-danger btn-sm" data-toggle-user="${u.id_usuario}" data-active="1">
+                               Desactivar
+                             </button>`
+                          : `<button type="button" class="btn btn-success btn-sm" data-toggle-user="${u.id_usuario}" data-active="0">
+                               Activar
+                             </button>`
+                      }
+                    </div>
+                  </td>
+                </tr>
+              `
+                )
+                .join("")}
+            </tbody>
+          </table>`;
+
+    tableWrap.querySelectorAll("[data-edit-user]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = users.find((u) => u.id_usuario === Number(btn.dataset.editUser));
+        if (target) openEditUserModal(target);
+      });
+    });
+
+    tableWrap.querySelectorAll("[data-toggle-user]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.dataset.toggleUser);
+        const isActive = btn.dataset.active === "1";
+        if (
+          isActive &&
+          id === currentUser.id_usuario &&
+          !window.confirm("Estás a punto de desactivar tu propia cuenta de administrador. ¿Deseas continuar?")
+        ) {
+          return;
+        }
+        btn.disabled = true;
+        try {
+          if (isActive) {
+            await usuarioService.desactivar(id);
+            showToast(`Usuario #${id} desactivado.`, "info");
+          } else {
+            await usuarioService.activar(id);
+            showToast(`Usuario #${id} activado.`, "success");
+          }
+          await loadUsers();
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  function draw() {
+    const counts = {
+      total: users.length,
+      activos: users.filter((u) => u.estado_usuario).length,
+      veterinarios: users.filter((u) => u.role_id === "veterinario").length,
+      clientes: users.filter((u) => u.role_id === "cliente").length,
+    };
 
     container.innerHTML = `
       <div class="page-header">
@@ -323,75 +455,7 @@ export async function renderAdminUsuariosView(container) {
       </div>
 
       <div class="card">
-        <div class="table-responsive">
-          ${
-            filtered.length === 0
-              ? `<div class="empty-state">${icons.users}<h3>No se encontraron usuarios</h3></div>`
-              : `<table class="table">
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>Nombre completo</th>
-                      <th>Usuario / Correo</th>
-                      <th>Teléfono</th>
-                      <th>Rol</th>
-                      <th>Estado</th>
-                      <th>Acciones</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${filtered
-                      .map(
-                        (u) => `
-                      <tr>
-                        <td>#${u.id_usuario}</td>
-                        <td class="font-semibold">
-                          ${escapeHtml(u.nombre_usuario)} ${escapeHtml(u.apellido_usuario)}
-                          ${
-                            u.id_usuario === currentUser.id_usuario
-                              ? `<span class="badge badge-info">Tú</span>`
-                              : ""
-                          }
-                        </td>
-                        <td>
-                          <div class="text-sm font-mono">${escapeHtml(u.username_usuario)}</div>
-                          <div class="text-xs text-muted">${escapeHtml(u.email_usuario)}</div>
-                        </td>
-                        <td class="text-sm">${escapeHtml(u.telefono_usuario)}</td>
-                        <td>
-                          <span class="badge badge-neutral">${escapeHtml(
-                            ROLE_LABELS[u.role_id] || u.role_id
-                          )}</span>
-                        </td>
-                        <td>
-                          <span class="badge ${u.estado_usuario ? "badge-success" : "badge-danger"}">
-                            ${u.estado_usuario ? "Activo" : "Inactivo"}
-                          </span>
-                        </td>
-                        <td>
-                          <div class="flex flex-wrap gap-1">
-                            <button type="button" class="btn btn-secondary btn-sm" data-edit-user="${u.id_usuario}">
-                              Editar
-                            </button>
-                            ${
-                              u.estado_usuario
-                                ? `<button type="button" class="btn btn-danger btn-sm" data-toggle-user="${u.id_usuario}" data-active="1">
-                                     Desactivar
-                                   </button>`
-                                : `<button type="button" class="btn btn-success btn-sm" data-toggle-user="${u.id_usuario}" data-active="0">
-                                     Activar
-                                   </button>`
-                            }
-                          </div>
-                        </td>
-                      </tr>
-                    `
-                      )
-                      .join("")}
-                  </tbody>
-                </table>`
-          }
-        </div>
+        <div class="table-responsive" id="admin-users-table-wrap"></div>
       </div>
 
       <section class="mt-6">
@@ -433,54 +497,20 @@ export async function renderAdminUsuariosView(container) {
 
     document.getElementById("admin-user-search")?.addEventListener("input", (e) => {
       searchQuery = e.target.value;
-      draw();
-      const el = document.getElementById("admin-user-search");
-      el?.focus();
-      el?.setSelectionRange(searchQuery.length, searchQuery.length);
+      renderUsersTable();
     });
 
     document.getElementById("admin-role-filter")?.addEventListener("change", (e) => {
       roleFilter = e.target.value;
-      draw();
+      renderUsersTable();
     });
 
     document.getElementById("admin-status-filter")?.addEventListener("change", (e) => {
       statusFilter = e.target.value;
-      draw();
+      renderUsersTable();
     });
 
-    container.querySelectorAll("[data-edit-user]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const target = users.find((u) => u.id_usuario === Number(btn.dataset.editUser));
-        if (target) openEditUserModal(target);
-      });
-    });
-
-    container.querySelectorAll("[data-toggle-user]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = Number(btn.dataset.toggleUser);
-        const isActive = btn.dataset.active === "1";
-        if (
-          isActive &&
-          id === currentUser.id_usuario &&
-          !window.confirm("Estás a punto de desactivar tu propia cuenta de administrador. ¿Deseas continuar?")
-        ) {
-          return;
-        }
-        try {
-          if (isActive) {
-            await usuarioService.desactivar(id);
-            showToast(`Usuario #${id} desactivado.`, "info");
-          } else {
-            await usuarioService.activar(id);
-            showToast(`Usuario #${id} activado.`, "success");
-          }
-          await loadUsers();
-        } catch (err) {
-          showToast(err.message, "error");
-        }
-      });
-    });
+    renderUsersTable();
   }
 
   await loadUsers();

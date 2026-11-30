@@ -2,10 +2,20 @@
  * Shell autenticado: Sidebar responsive por rol + Topbar + Campana de notificaciones + Logout.
  */
 
+import { authState } from "../auth.js";
 import { ROLE_LABELS, ROLES } from "../config.js";
 import { escapeHtml, getInitials } from "../utils/format.js";
 import { icons } from "./icons.js";
 import { notificationsController } from "./notifications.js";
+
+let unsubscribeAuth = null;
+
+export function cleanupAppShell() {
+  if (unsubscribeAuth) {
+    unsubscribeAuth();
+    unsubscribeAuth = null;
+  }
+}
 
 function getMenuSectionsForRole(role) {
   if (role === ROLES.CLIENTE) {
@@ -102,6 +112,8 @@ function getMenuSectionsForRole(role) {
 }
 
 export function renderAppShell({ user, currentRoute, pageTitle, onLogout }) {
+  cleanupAppShell();
+
   const sections = getMenuSectionsForRole(user.role_id);
   const fullName = `${user.nombre_usuario} ${user.apellido_usuario}`.trim();
   const initials = getInitials(user.nombre_usuario, user.apellido_usuario);
@@ -220,6 +232,21 @@ export function renderAppShell({ user, currentRoute, pageTitle, onLogout }) {
 
   document.getElementById("logout-btn")?.addEventListener("click", onLogout);
   notificationsController.mountTopbarControls();
+
+  unsubscribeAuth = authState.subscribe((updatedUser) => {
+    if (!updatedUser) return;
+    const chip = document.querySelector(".user-chip");
+    if (!chip) return;
+    const avatarEl = chip.querySelector(".user-avatar");
+    const nameEl = chip.querySelector(".user-name");
+    const roleEl = chip.querySelector(".user-role");
+    const updatedName = `${updatedUser.nombre_usuario} ${updatedUser.apellido_usuario}`.trim();
+    const updatedInitials = getInitials(updatedUser.nombre_usuario, updatedUser.apellido_usuario);
+    const updatedRole = ROLE_LABELS[updatedUser.role_id] || updatedUser.role_id;
+    if (avatarEl) avatarEl.textContent = updatedInitials;
+    if (nameEl) nameEl.textContent = updatedName;
+    if (roleEl) roleEl.textContent = updatedRole;
+  });
 
   return document.getElementById("main-content");
 }

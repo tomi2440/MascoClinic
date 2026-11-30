@@ -5,7 +5,6 @@
 import { authState } from "../auth.js";
 import { icons } from "../components/icons.js";
 import { showToast } from "../components/toast.js";
-import { escapeHtml } from "../utils/format.js";
 import {
   evaluatePasswordRules,
   isPasswordStrong,
@@ -363,7 +362,7 @@ export function renderAuthView(initialMode = "login") {
         await authState.register(payload);
         sessionStorage.setItem("mascoclinic_prefill_user", payload.username_usuario);
         showToast(
-          `Cuenta creada para ${escapeHtml(payload.nombre_usuario)}. Ahora inicia sesión.`,
+          `Cuenta creada para ${payload.nombre_usuario}. Ahora inicia sesión.`,
           "success"
         );
         window.location.hash = "#/login";

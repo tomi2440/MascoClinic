@@ -2,7 +2,9 @@
  * Configuración global y catálogos de etiquetas del frontend de MascoClinic.
  */
 
-export const API_BASE_URL = "http://127.0.0.1:8000";
+export const API_BASE_URL =
+  (typeof window !== "undefined" && window.__API_BASE_URL__) ||
+  "http://127.0.0.1:8000";
 
 export const STORAGE_KEYS = {
   TOKEN: "mascoclinic_access_token",

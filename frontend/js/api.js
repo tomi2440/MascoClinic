@@ -72,6 +72,7 @@ export async function apiRequest(
     body = undefined,
     formUrlEncoded = false,
     auth = true,
+    suppressUnauthorizedHandler = false,
     headers = {},
   } = {}
 ) {
@@ -114,7 +115,7 @@ export async function apiRequest(
     });
   } catch {
     throw new ApiError(
-      "No se pudo conectar con el servidor de MascoClinic (http://127.0.0.1:8000). Verifica que el backend esté en ejecución.",
+      `No se pudo conectar con el servidor de MascoClinic (${API_BASE_URL}). Verifica que el backend esté en ejecución.`,
       0
     );
   }
@@ -131,7 +132,12 @@ export async function apiRequest(
 
   if (!response.ok) {
     const message = extractApiErrorMessage(data, response.status);
-    if (response.status === 401 && auth && onUnauthorizedCallback) {
+    if (
+      response.status === 401 &&
+      auth &&
+      !suppressUnauthorizedHandler &&
+      onUnauthorizedCallback
+    ) {
       onUnauthorizedCallback(message);
     }
     throw new ApiError(message, response.status, data?.detail ?? null);

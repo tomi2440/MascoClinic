@@ -9,6 +9,7 @@ import { createCalendarComponent } from "../../components/calendar.js";
 import { icons } from "../../components/icons.js";
 import { openModal } from "../../components/modal.js";
 import { notificationsController } from "../../components/notifications.js";
+import { loadAvailabilitySlots } from "../../components/slotSelector.js";
 import { showToast } from "../../components/toast.js";
 import { ESTADO_CITA_LABELS } from "../../config.js";
 import { citaService } from "../../services/citaService.js";
@@ -19,70 +20,10 @@ import {
   buildUtcIso,
   escapeHtml,
   formatDateTimeUtc,
+  formatTimeUtc,
   todayUtcDateKey,
   toUtcDateKey,
 } from "../../utils/format.js";
-
-/**
- * Monta un selector de disponibilidad real (/citas/disponibilidad) dentro de un contenedor.
- */
-async function loadAvailabilitySlots({ vetId, fecha, slotsContainer, hiddenTimeInput, onSelect }) {
-  if (!vetId || !fecha) {
-    slotsContainer.innerHTML = `<p class="text-xs text-muted">Selecciona veterinario y fecha para ver horarios.</p>`;
-    hiddenTimeInput.value = "";
-    return;
-  }
-
-  slotsContainer.innerHTML = `<div class="flex items-center gap-2 text-xs text-muted"><span class="spinner spinner-sm"></span> Consultando horarios disponibles…</div>`;
-  hiddenTimeInput.value = "";
-
-  try {
-    const res = await citaService.consultarDisponibilidad(vetId, fecha);
-    const available = res.horarios_disponibles || [];
-    const occupied = res.horarios_ocupados || [];
-    const allSlots = [...new Set([...available, ...occupied])].sort();
-
-    if (allSlots.length === 0) {
-      slotsContainer.innerHTML = `<div class="alert alert-warning text-xs">No quedan bloques horarios disponibles para esta fecha. Selecciona otro día.</div>`;
-      return;
-    }
-
-    slotsContainer.innerHTML = `
-      <p class="text-xs text-muted">
-        Bloques de 30 min (horario clínica UTC): <strong>${available.length} disponibles</strong>, ${occupied.length} ocupados.
-      </p>
-      <div class="slots-grid" role="radiogroup" aria-label="Horarios disponibles">
-        ${allSlots
-          .map((slot) => {
-            const isOccupied = occupied.includes(slot);
-            return `
-              <button
-                type="button"
-                class="slot-btn ${isOccupied ? "occupied" : ""}"
-                data-slot="${slot}"
-                ${isOccupied ? "disabled title='Horario ocupado'" : ""}
-              >
-                ${slot}
-              </button>
-            `;
-          })
-          .join("")}
-      </div>
-    `;
-
-    slotsContainer.querySelectorAll("[data-slot]:not(:disabled)").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        slotsContainer.querySelectorAll(".slot-btn").forEach((b) => b.classList.remove("selected"));
-        btn.classList.add("selected");
-        const chosen = btn.getAttribute("data-slot");
-        hiddenTimeInput.value = chosen;
-        onSelect?.(chosen);
-      });
-    });
-  } catch (err) {
-    slotsContainer.innerHTML = `<div class="alert alert-danger text-xs">${escapeHtml(err.message)}</div>`;
-  }
-}
 
 export async function renderClienteCitasView(container) {
   const user = authState.getUser();
@@ -235,13 +176,25 @@ export async function renderClienteCitasView(container) {
         const form = dialog.querySelector("#cita-form");
         const submitBtn = dialog.querySelector("#cita-submit-btn");
 
-        const refreshSlots = () =>
-          loadAvailabilitySlots({
+        const originalDate = editCita ? toUtcDateKey(editCita.fecha_hora_cita) : null;
+        const originalTime = editCita ? formatTimeUtc(editCita.fecha_hora_cita) : null;
+        const originalVetId = editCita?.id_veterinario ?? null;
+
+        const isKeepingOriginalContext = () =>
+          isEdit &&
+          Number(vetSelect.value) === originalVetId &&
+          dateInput.value === originalDate;
+
+        const refreshSlots = () => {
+          const keepCurrent = isKeepingOriginalContext() && originalTime && originalTime !== "—";
+          return loadAvailabilitySlots({
             vetId: Number(vetSelect.value),
             fecha: dateInput.value,
             slotsContainer: slotsBox,
             hiddenTimeInput: horaInput,
+            preserveSlot: keepCurrent ? { time: originalTime, label: "actual" } : null,
           });
+        };
 
         vetSelect.addEventListener("change", refreshSlots);
         dateInput.addEventListener("change", refreshSlots);
@@ -258,7 +211,13 @@ export async function renderClienteCitasView(container) {
           const hora = String(fd.get("hora") || "");
           const motivo_cita = String(fd.get("motivo_cita") || "").trim();
 
-          if (!hora) {
+          const keepingCurrentSlot =
+            isEdit &&
+            id_veterinario === originalVetId &&
+            fecha === originalDate &&
+            (!hora || hora === originalTime);
+
+          if (!keepingCurrentSlot && !hora) {
             errBox.textContent = "Selecciona un bloque horario disponible antes de continuar.";
             errBox.classList.remove("hidden");
             return;
@@ -272,9 +231,11 @@ export async function renderClienteCitasView(container) {
           const payload = {
             id_mascota,
             id_veterinario,
-            fecha_hora_cita: buildUtcIso(fecha, hora),
             motivo_cita,
           };
+          if (!keepingCurrentSlot) {
+            payload.fecha_hora_cita = buildUtcIso(fecha, hora);
+          }
 
           submitBtn.disabled = true;
           try {
@@ -612,6 +573,7 @@ export async function renderClienteCitasView(container) {
     listRoot.querySelectorAll("[data-accept-reprog]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = Number(btn.dataset.acceptReprog);
+        btn.disabled = true;
         try {
           await citaService.aceptarReprogramacion(id);
           showToast(`Reprogramación aceptada. Cita #${id} confirmada.`, "success");
@@ -619,6 +581,8 @@ export async function renderClienteCitasView(container) {
           notificationsController.refresh();
         } catch (err) {
           showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
         }
       });
     });

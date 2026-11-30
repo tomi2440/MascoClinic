@@ -79,12 +79,16 @@ export const authState = {
       return null;
     }
     try {
-      const user = await authService.me();
+      const user = await authService.me({ suppressUnauthorizedHandler: true });
       saveSession(token, user);
       return user;
-    } catch {
-      clearSession();
-      return null;
+    } catch (err) {
+      if (err?.status === 401 || err?.status === 403) {
+        clearSession();
+        return null;
+      }
+      // Ante error de red (status === 0) o del servidor (>= 500), conservar la sesión cacheada
+      return this.getUser();
     }
   },
 

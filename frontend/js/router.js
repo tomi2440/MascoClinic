@@ -4,7 +4,7 @@
 
 import { authState } from "./auth.js";
 import { closeModal } from "./components/modal.js";
-import { renderAppShell } from "./components/navbar.js";
+import { cleanupAppShell, renderAppShell } from "./components/navbar.js";
 import { notificationsController } from "./components/notifications.js";
 import { showToast } from "./components/toast.js";
 import { ROLES } from "./config.js";
@@ -105,7 +105,10 @@ function parseHash() {
   };
 }
 
+let navigationToken = 0;
+
 function handleLogout() {
+  cleanupAppShell();
   notificationsController.reset();
   authState.logout();
   showToast("Has cerrado sesión correctamente.", "info");
@@ -113,7 +116,8 @@ function handleLogout() {
 }
 
 export async function navigateCurrentHash() {
-  closeModal();
+  const token = ++navigationToken;
+  closeModal({ restoreFocus: false });
 
   const { path, params } = parseHash();
   const route = ROUTES[path];
@@ -121,6 +125,7 @@ export async function navigateCurrentHash() {
   const user = authState.getUser();
 
   if (!isAuthenticated) {
+    cleanupAppShell();
     notificationsController.reset();
     if (!route || !route.public) {
       if (window.location.hash !== "#/login") {
@@ -157,10 +162,25 @@ export async function navigateCurrentHash() {
     onLogout: handleLogout,
   });
 
+  if (token !== navigationToken) return;
   await route.render(mainContainer, params);
+  if (token !== navigationToken) return;
 }
 
 export function initRouter() {
+  const skipLink = document.querySelector(".skip-link");
+  if (skipLink && !skipLink.dataset.skipBound) {
+    skipLink.dataset.skipBound = "1";
+    skipLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      const main = document.getElementById("main-content");
+      if (main) {
+        main.focus();
+        main.scrollIntoView({ block: "start" });
+      }
+    });
+  }
+
   window.addEventListener("hashchange", () => {
     navigateCurrentHash();
   });

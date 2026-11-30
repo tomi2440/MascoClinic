@@ -125,6 +125,13 @@ function renderDropdownContent() {
   });
 }
 
+function removeOutsideClickListener() {
+  if (outsideClickListener) {
+    document.removeEventListener("click", outsideClickListener);
+    outsideClickListener = null;
+  }
+}
+
 export const notificationsController = {
   getCached() {
     return cachedNotifications;
@@ -164,9 +171,7 @@ export const notificationsController = {
       }
     });
 
-    if (outsideClickListener) {
-      document.removeEventListener("click", outsideClickListener);
-    }
+    removeOutsideClickListener();
     outsideClickListener = (e) => {
       if (dropdownOpen && !wrapper.contains(e.target)) {
         dropdownOpen = false;
@@ -192,14 +197,11 @@ export const notificationsController = {
       window.clearInterval(pollIntervalId);
       pollIntervalId = null;
     }
-    if (outsideClickListener) {
-      document.removeEventListener("click", outsideClickListener);
-      outsideClickListener = null;
-    }
   },
 
   reset() {
     this.stopPolling();
+    removeOutsideClickListener();
     cachedNotifications = [];
     dropdownOpen = false;
   },

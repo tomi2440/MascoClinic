@@ -9,6 +9,7 @@ import { createCalendarComponent } from "../../components/calendar.js";
 import { icons } from "../../components/icons.js";
 import { openModal } from "../../components/modal.js";
 import { notificationsController } from "../../components/notifications.js";
+import { loadAvailabilitySlots } from "../../components/slotSelector.js";
 import { showToast } from "../../components/toast.js";
 import { ESTADO_CITA_LABELS, ROLES } from "../../config.js";
 import { citaService } from "../../services/citaService.js";
@@ -22,59 +23,6 @@ import {
   todayUtcDateKey,
   toUtcDateKey,
 } from "../../utils/format.js";
-
-async function loadVetSlots({ vetId, fecha, slotsContainer, hiddenTimeInput }) {
-  if (!vetId || !fecha) {
-    slotsContainer.innerHTML = `<p class="text-xs text-muted">Selecciona una fecha para consultar disponibilidad.</p>`;
-    hiddenTimeInput.value = "";
-    return;
-  }
-
-  slotsContainer.innerHTML = `<div class="flex items-center gap-2 text-xs text-muted"><span class="spinner spinner-sm"></span> Consultando horarios…</div>`;
-  hiddenTimeInput.value = "";
-
-  try {
-    const res = await citaService.consultarDisponibilidad(vetId, fecha);
-    const available = res.horarios_disponibles || [];
-    const occupied = res.horarios_ocupados || [];
-    const allSlots = [...new Set([...available, ...occupied])].sort();
-
-    if (allSlots.length === 0) {
-      slotsContainer.innerHTML = `<div class="alert alert-warning text-xs">No quedan horarios disponibles en esa fecha.</div>`;
-      return;
-    }
-
-    slotsContainer.innerHTML = `
-      <div class="slots-grid">
-        ${allSlots
-          .map((slot) => {
-            const isOcc = occupied.includes(slot);
-            return `
-              <button
-                type="button"
-                class="slot-btn ${isOcc ? "occupied" : ""}"
-                data-slot="${slot}"
-                ${isOcc ? "disabled" : ""}
-              >
-                ${slot}
-              </button>
-            `;
-          })
-          .join("")}
-      </div>
-    `;
-
-    slotsContainer.querySelectorAll("[data-slot]:not(:disabled)").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        slotsContainer.querySelectorAll(".slot-btn").forEach((b) => b.classList.remove("selected"));
-        btn.classList.add("selected");
-        hiddenTimeInput.value = btn.dataset.slot;
-      });
-    });
-  } catch (err) {
-    slotsContainer.innerHTML = `<div class="alert alert-danger text-xs">${escapeHtml(err.message)}</div>`;
-  }
-}
 
 export async function renderVeterinarioAgendaView(container) {
   const user = authState.getUser();
@@ -121,11 +69,20 @@ export async function renderVeterinarioAgendaView(container) {
         usuarioService.listarVeterinarios(),
       ]);
 
-      pendingCitas = pendingRes || [];
-      dayCitas = dayRes || [];
+      const rawPending = pendingRes || [];
+      const rawDay = dayRes || [];
       veterinarios = vetsRes || [];
       vetCache.clear();
       veterinarios.forEach((v) => vetCache.set(v.id_usuario, v));
+
+      if (isAdmin && selectedAdminVetId !== "todos") {
+        const selectedVetNum = Number(selectedAdminVetId);
+        pendingCitas = rawPending.filter((c) => c.id_veterinario === selectedVetNum);
+        dayCitas = rawDay.filter((c) => c.id_veterinario === selectedVetNum);
+      } else {
+        pendingCitas = rawPending;
+        dayCitas = rawDay;
+      }
 
       if (isAdmin) {
         if (selectedAdminVetId !== "todos") {
@@ -224,17 +181,42 @@ export async function renderVeterinarioAgendaView(container) {
           errBox.classList.add("hidden");
 
           const fd = new FormData(form);
-          const peso = Number(fd.get("peso_mascota"));
+          const idCita = Number(cita.id_cita);
+          const pesoRaw = String(fd.get("peso_mascota") ?? "").trim();
+          const peso = Number(pesoRaw);
           const tempRaw = String(fd.get("temperatura_mascota") || "").trim();
           const fcRaw = String(fd.get("frecuencia_cardiaca") || "").trim();
           const sintomas = String(fd.get("sintomas_mascota") || "").trim();
           const diagnostico = String(fd.get("diagnostico_mascota") || "").trim();
           const tratamiento = String(fd.get("tratamiento_mascota") || "").trim();
 
-          if (!peso || peso <= 0) {
+          if (!Number.isInteger(idCita) || idCita <= 0) {
+            errBox.textContent = "El identificador de la cita no es válido.";
+            errBox.classList.remove("hidden");
+            return;
+          }
+          if (pesoRaw === "" || !Number.isFinite(peso) || peso <= 0) {
             errBox.textContent = "El peso debe ser mayor a 0 kg.";
             errBox.classList.remove("hidden");
             return;
+          }
+          let temperatura = null;
+          if (tempRaw !== "") {
+            temperatura = Number(tempRaw);
+            if (!Number.isFinite(temperatura) || temperatura < 30 || temperatura > 45) {
+              errBox.textContent = "La temperatura debe estar entre 30 y 45 °C.";
+              errBox.classList.remove("hidden");
+              return;
+            }
+          }
+          let frecuenciaCardiaca = null;
+          if (fcRaw !== "") {
+            frecuenciaCardiaca = Number(fcRaw);
+            if (!Number.isInteger(frecuenciaCardiaca) || frecuenciaCardiaca <= 0) {
+              errBox.textContent = "La frecuencia cardíaca debe ser un número entero mayor a 0.";
+              errBox.classList.remove("hidden");
+              return;
+            }
           }
           if (!sintomas || !diagnostico || !tratamiento) {
             errBox.textContent = "Síntomas, diagnóstico y tratamiento son obligatorios.";
@@ -243,10 +225,10 @@ export async function renderVeterinarioAgendaView(container) {
           }
 
           const payload = {
-            id_cita: cita.id_cita,
+            id_cita: idCita,
             peso_mascota: peso,
-            temperatura_mascota: tempRaw ? Number(tempRaw) : null,
-            frecuencia_cardiaca: fcRaw ? Number(fcRaw) : null,
+            temperatura_mascota: temperatura,
+            frecuencia_cardiaca: frecuenciaCardiaca,
             sintomas_mascota: sintomas,
             diagnostico_mascota: diagnostico,
             tratamiento_mascota: tratamiento,
@@ -338,13 +320,27 @@ export async function renderVeterinarioAgendaView(container) {
         const slotsBox = dialog.querySelector("#vet-prop-slots");
         const submitBtn = dialog.querySelector("#vet-action-submit");
 
-        const refreshSlots = () =>
-          loadVetSlots({
-            vetId: cita.id_veterinario || user.id_usuario,
+        const effectiveVetId = cita.id_veterinario || (!isAdmin ? user.id_usuario : null);
+
+        const refreshSlots = () => {
+          if (!effectiveVetId) {
+            horaInput.value = "";
+            slotsBox.innerHTML = `
+              <p class="text-xs text-muted mb-2">
+                Esta cita no tiene un veterinario asignado; ingresa manualmente la hora propuesta (UTC).
+              </p>
+              <input type="time" id="vet-manual-prop-time" class="form-control" />
+            `;
+            return;
+          }
+          loadAvailabilitySlots({
+            vetId: effectiveVetId,
             fecha: fechaInput.value,
             slotsContainer: slotsBox,
             hiddenTimeInput: horaInput,
+            showSummary: false,
           });
+        };
 
         if (!isCancel) refreshSlots();
 
@@ -360,10 +356,15 @@ export async function renderVeterinarioAgendaView(container) {
 
           const motivo = String(dialog.querySelector("#vet-action-motivo")?.value || "").trim();
           const wantsDate = !isCancel || Boolean(toggle?.checked);
-          const time = horaInput.value;
+          const time = horaInput.value || dialog.querySelector("#vet-manual-prop-time")?.value || "";
 
           if (isCancel && motivo.length < 3) {
             errBox.textContent = "El motivo debe tener al menos 3 caracteres.";
+            errBox.classList.remove("hidden");
+            return;
+          }
+          if (!isCancel && motivo && motivo.length < 3) {
+            errBox.textContent = "Si incluyes un motivo, debe tener al menos 3 caracteres.";
             errBox.classList.remove("hidden");
             return;
           }
@@ -493,6 +494,7 @@ export async function renderVeterinarioAgendaView(container) {
     root.querySelectorAll("[data-confirm-cita]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = Number(btn.dataset.confirmCita);
+        btn.disabled = true;
         try {
           await citaService.confirmar(id);
           showToast(`Cita #${id} confirmada correctamente.`, "success");
@@ -500,6 +502,8 @@ export async function renderVeterinarioAgendaView(container) {
           notificationsController.refresh();
         } catch (err) {
           showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
         }
       });
     });
@@ -507,6 +511,7 @@ export async function renderVeterinarioAgendaView(container) {
     root.querySelectorAll("[data-accept-cita]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = Number(btn.dataset.acceptCita);
+        btn.disabled = true;
         try {
           await citaService.aceptarReprogramacion(id);
           showToast(`Reprogramación aceptada para la cita #${id}.`, "success");
@@ -514,6 +519,8 @@ export async function renderVeterinarioAgendaView(container) {
           notificationsController.refresh();
         } catch (err) {
           showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
         }
       });
     });

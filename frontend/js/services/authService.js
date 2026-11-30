@@ -31,7 +31,7 @@ export const authService = {
   /**
    * Obtiene el perfil del usuario autenticado actual.
    */
-  me() {
-    return apiRequest("/auth/me");
+  me(options = {}) {
+    return apiRequest("/auth/me", options);
   },
 };

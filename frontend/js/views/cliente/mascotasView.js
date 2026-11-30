@@ -159,21 +159,24 @@ export async function renderMascotasView(container) {
           errBox.classList.add("hidden");
 
           const data = Object.fromEntries(new FormData(form).entries());
+          const edadRaw = String(data.edad_mascota ?? "").trim();
+          const edad = Number(edadRaw);
           const payload = {
             nombre_mascota: String(data.nombre_mascota || "").trim(),
             especie_mascota: String(data.especie_mascota || "").trim(),
             raza_mascota: String(data.raza_mascota || "").trim(),
-            edad_mascota: Number(data.edad_mascota),
+            edad_mascota: edad,
           };
 
           if (
             !payload.nombre_mascota ||
             !payload.especie_mascota ||
             !payload.raza_mascota ||
-            Number.isNaN(payload.edad_mascota) ||
-            payload.edad_mascota < 0
+            edadRaw === "" ||
+            !Number.isInteger(edad) ||
+            edad < 0
           ) {
-            errBox.textContent = "Completa todos los campos con valores válidos (edad >= 0).";
+            errBox.textContent = "Completa todos los campos con valores válidos (edad entera >= 0).";
             errBox.classList.remove("hidden");
             return;
           }
@@ -219,18 +222,25 @@ export async function renderMascotasView(container) {
           </div>
           <div class="flex justify-between gap-2">
             <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
-            <button type="submit" class="btn btn-success">Activar mascota</button>
+            <button type="submit" id="reactivate-submit-btn" class="btn btn-success">Activar mascota</button>
           </div>
         </form>
       `,
       onMount(dialog, close) {
         const form = dialog.querySelector("#reactivate-form");
         const errBox = dialog.querySelector("#reactivate-error");
+        const submitBtn = dialog.querySelector("#reactivate-submit-btn");
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
           errBox.classList.add("hidden");
-          const id = Number(new FormData(form).get("id_mascota"));
-          if (!id) return;
+          const rawId = String(new FormData(form).get("id_mascota") ?? "").trim();
+          const id = Number(rawId);
+          if (rawId === "" || !Number.isInteger(id) || id <= 0) {
+            errBox.textContent = "Ingresa un ID de mascota válido (entero mayor a 0).";
+            errBox.classList.remove("hidden");
+            return;
+          }
+          submitBtn.disabled = true;
           try {
             const pet = await mascotaService.activar(id);
             showToast(`Mascota "${pet.nombre_mascota}" reactivada correctamente.`, "success");
@@ -239,6 +249,8 @@ export async function renderMascotasView(container) {
           } catch (err) {
             errBox.textContent = err.message;
             errBox.classList.remove("hidden");
+          } finally {
+            submitBtn.disabled = false;
           }
         });
       },
@@ -314,7 +326,11 @@ export async function renderMascotasView(container) {
                   </div>
                   <div class="card-footer">
                     <a
-                      href="#/cliente/historial?mascota=${pet.id_mascota}"
+                      href="${
+                        isAdmin
+                          ? `#/veterinario/pacientes?mascota=${pet.id_mascota}`
+                          : `#/cliente/historial?mascota=${pet.id_mascota}`
+                      }"
                       class="btn btn-ghost btn-sm"
                     >
                       ${icons.clipboard} Historial
@@ -393,6 +409,7 @@ export async function renderMascotasView(container) {
         if (!window.confirm(`¿Desactivar el perfil de "${pet?.nombre_mascota || id}"? Podrás reactivarlo luego.`)) {
           return;
         }
+        btn.disabled = true;
         try {
           await mascotaService.desactivar(id);
           const tracked = loadTrackedInactiveIds(targetOwnerId);
@@ -402,6 +419,8 @@ export async function renderMascotasView(container) {
           await loadPets();
         } catch (err) {
           showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
         }
       });
     });
@@ -409,12 +428,15 @@ export async function renderMascotasView(container) {
     container.querySelectorAll("[data-activate-pet]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = Number(btn.getAttribute("data-activate-pet"));
+        btn.disabled = true;
         try {
           await mascotaService.activar(id);
           showToast("Mascota reactivada correctamente.", "success");
           await loadPets();
         } catch (err) {
           showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
         }
       });
     });

@@ -167,12 +167,21 @@
 }
 
 .btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0.45rem;
   border-radius: var(--radius-md);
   background: transparent;
   border: 1px solid var(--color-border);
   color: var(--color-text);
   position: relative;
+}
+
+.btn-icon svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
 
 .btn-icon:hover:not(:disabled) {
@@ -565,6 +574,7 @@
 .calendar-day {
   min-height: 92px;
   padding: var(--space-2);
+  border: none;
   border-right: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);

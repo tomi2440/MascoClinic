@@ -1,12 +1,29 @@
 /**
  * Gestor de modales accesibles reutilizable.
+ * Incluye restauración de foco al cerrar y trampa de foco con Tab / Shift+Tab.
  */
 
 import { escapeHtml } from "../utils/format.js";
 
-let activeCleanup = null;
+const FOCUSABLE_SELECTOR = [
+  "button:not([disabled])",
+  "[href]",
+  'input:not([disabled]):not([type="hidden"])',
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(", ");
 
-export function closeModal() {
+let activeCleanup = null;
+let openerElement = null;
+
+function getFocusableElements(container) {
+  return [...container.querySelectorAll(FOCUSABLE_SELECTOR)].filter(
+    (el) => el.offsetParent !== null
+  );
+}
+
+export function closeModal({ restoreFocus = true } = {}) {
   const root = document.getElementById("modal-root");
   if (root) {
     root.innerHTML = "";
@@ -15,13 +32,26 @@ export function closeModal() {
     activeCleanup();
     activeCleanup = null;
   }
+  if (restoreFocus && openerElement) {
+    const target = openerElement;
+    openerElement = null;
+    if (target.isConnected && typeof target.focus === "function") {
+      target.focus();
+    }
+  } else if (restoreFocus) {
+    openerElement = null;
+  }
 }
 
 /**
  * Abre un modal en #modal-root y devuelve una referencia al cuerpo para enlazar eventos.
  */
 export function openModal({ title, bodyHtml, footerHtml = "", size = "md", onMount = null }) {
-  closeModal();
+  if (!activeCleanup && document.activeElement instanceof HTMLElement) {
+    openerElement = document.activeElement;
+  }
+
+  closeModal({ restoreFocus: false });
 
   const root = document.getElementById("modal-root");
   if (!root) return null;
@@ -34,6 +64,7 @@ export function openModal({ title, bodyHtml, footerHtml = "", size = "md", onMou
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
+        tabindex="-1"
       >
         <div class="modal-header">
           <h3 id="modal-title">${escapeHtml(title)}</h3>
@@ -46,11 +77,33 @@ export function openModal({ title, bodyHtml, footerHtml = "", size = "md", onMou
   `;
 
   const backdrop = root.querySelector("[data-modal-backdrop]");
+  const dialog = root.querySelector(".modal-dialog");
   const closeBtns = root.querySelectorAll("[data-modal-close]");
 
   const onKeyDown = (e) => {
     if (e.key === "Escape") {
       closeModal();
+      return;
+    }
+
+    if (e.key === "Tab") {
+      const focusables = getFocusableElements(dialog);
+      if (focusables.length === 0) {
+        e.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === first || !dialog.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !dialog.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   };
 
@@ -60,7 +113,7 @@ export function openModal({ title, bodyHtml, footerHtml = "", size = "md", onMou
     }
   };
 
-  closeBtns.forEach((btn) => btn.addEventListener("click", closeModal));
+  closeBtns.forEach((btn) => btn.addEventListener("click", () => closeModal()));
   backdrop.addEventListener("click", onBackdropClick);
   document.addEventListener("keydown", onKeyDown);
 
@@ -68,13 +121,15 @@ export function openModal({ title, bodyHtml, footerHtml = "", size = "md", onMou
     document.removeEventListener("keydown", onKeyDown);
   };
 
-  const dialog = root.querySelector(".modal-dialog");
   if (typeof onMount === "function") {
-    onMount(dialog, closeModal);
+    onMount(dialog, () => closeModal());
   }
 
   // Enfocar primer elemento interactivo del cuerpo si existe
-  const firstInput = dialog.querySelector("input, select, textarea, button");
+  const firstInput =
+    dialog.querySelector('.modal-body input:not([type="hidden"]), .modal-body select, .modal-body textarea') ||
+    getFocusableElements(dialog)[0] ||
+    dialog;
   firstInput?.focus();
 
   return dialog;

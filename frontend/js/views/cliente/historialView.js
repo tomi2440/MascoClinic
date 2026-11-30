@@ -2,12 +2,16 @@
  * Vista de Historial Médico y Biométrico para Clientes (RF03 — solo lectura).
  */
 
+import { authState } from "../../auth.js";
 import { icons } from "../../components/icons.js";
+import { ROLES } from "../../config.js";
 import { mascotaService } from "../../services/mascotaService.js";
 import { registroService } from "../../services/registroService.js";
 import { escapeHtml, formatDateTimeUtc } from "../../utils/format.js";
 
 export async function renderClienteHistorialView(container, queryParams = new URLSearchParams()) {
+  const user = authState.getUser();
+  const isAdmin = user?.role_id === ROLES.ADMIN;
   let mascotas = [];
   let selectedPetId = Number(queryParams.get("mascota")) || null;
   let registros = [];
@@ -16,6 +20,18 @@ export async function renderClienteHistorialView(container, queryParams = new UR
     container.innerHTML = `<div class="loading-state"><div class="spinner"></div><p>Cargando mascotas e historial…</p></div>`;
     try {
       mascotas = (await mascotaService.listar()) || [];
+
+      if (isAdmin && selectedPetId && !mascotas.some((m) => m.id_mascota === selectedPetId)) {
+        try {
+          const targetPet = await mascotaService.obtenerPorId(selectedPetId);
+          if (targetPet) {
+            mascotas.unshift(targetPet);
+          }
+        } catch {
+          // Si la mascota no existe, continuar con el listado disponible
+        }
+      }
+
       if (mascotas.length === 0) {
         container.innerHTML = `
           <div class="page-header">

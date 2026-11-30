@@ -28,24 +28,28 @@ export async function renderVeterinarioPacientesView(
   let records = [];
   const requestedPetId = Number(queryParams.get("mascota")) || null;
 
+  async function fetchCitas() {
+    if (isAdmin) {
+      const vets = (await usuarioService.listarVeterinarios()) || [];
+      const settled = await Promise.allSettled(
+        vets.map((v) => citaService.listarPorVeterinario(v.id_usuario))
+      );
+      const merged = new Map();
+      settled.forEach((r) => {
+        if (r.status === "fulfilled" && Array.isArray(r.value)) {
+          r.value.forEach((c) => merged.set(c.id_cita, c));
+        }
+      });
+      citas = [...merged.values()];
+    } else {
+      citas = (await citaService.listarPorVeterinario(user.id_usuario)) || [];
+    }
+  }
+
   async function init() {
     container.innerHTML = `<div class="loading-state"><div class="spinner"></div><p>Cargando pacientes…</p></div>`;
     try {
-      if (isAdmin) {
-        const vets = (await usuarioService.listarVeterinarios()) || [];
-        const settled = await Promise.allSettled(
-          vets.map((v) => citaService.listarPorVeterinario(v.id_usuario))
-        );
-        const merged = new Map();
-        settled.forEach((r) => {
-          if (r.status === "fulfilled" && Array.isArray(r.value)) {
-            r.value.forEach((c) => merged.set(c.id_cita, c));
-          }
-        });
-        citas = [...merged.values()];
-      } else {
-        citas = (await citaService.listarPorVeterinario(user.id_usuario)) || [];
-      }
+      await fetchCitas();
 
       const uniquePetIds = [...new Set(citas.map((c) => c.id_mascota).filter(Boolean))];
       if (requestedPetId && !uniquePetIds.includes(requestedPetId)) {
@@ -220,15 +224,46 @@ export async function renderVeterinarioPacientesView(
           errBox.classList.add("hidden");
           const fd = new FormData(form);
 
-          const peso = Number(fd.get("peso_mascota"));
+          const citaIdRaw = String(fd.get("id_cita") ?? "").trim();
+          const parsedCitaId = Number(citaIdRaw);
+          const pesoRaw = String(fd.get("peso_mascota") ?? "").trim();
+          const peso = Number(pesoRaw);
           const tempRaw = String(fd.get("temperatura_mascota") || "").trim();
           const fcRaw = String(fd.get("frecuencia_cardiaca") || "").trim();
           const sintomas = String(fd.get("sintomas_mascota") || "").trim();
           const diagnostico = String(fd.get("diagnostico_mascota") || "").trim();
           const tratamiento = String(fd.get("tratamiento_mascota") || "").trim();
 
-          if (!peso || peso <= 0 || !sintomas || !diagnostico || !tratamiento) {
-            errBox.textContent = "Completa peso (> 0), síntomas, diagnóstico y tratamiento.";
+          if (!isEdit && (citaIdRaw === "" || !Number.isInteger(parsedCitaId) || parsedCitaId <= 0)) {
+            errBox.textContent = "Indica un ID de cita confirmada válido (entero mayor a 0).";
+            errBox.classList.remove("hidden");
+            return;
+          }
+          if (pesoRaw === "" || !Number.isFinite(peso) || peso <= 0) {
+            errBox.textContent = "El peso debe ser un número mayor a 0 kg.";
+            errBox.classList.remove("hidden");
+            return;
+          }
+          let temperatura = null;
+          if (tempRaw !== "") {
+            temperatura = Number(tempRaw);
+            if (!Number.isFinite(temperatura) || temperatura < 30 || temperatura > 45) {
+              errBox.textContent = "La temperatura debe estar entre 30 y 45 °C.";
+              errBox.classList.remove("hidden");
+              return;
+            }
+          }
+          let frecuenciaCardiaca = null;
+          if (fcRaw !== "") {
+            frecuenciaCardiaca = Number(fcRaw);
+            if (!Number.isInteger(frecuenciaCardiaca) || frecuenciaCardiaca <= 0) {
+              errBox.textContent = "La frecuencia cardíaca debe ser un número entero mayor a 0.";
+              errBox.classList.remove("hidden");
+              return;
+            }
+          }
+          if (!sintomas || !diagnostico || !tratamiento) {
+            errBox.textContent = "Completa síntomas, diagnóstico y tratamiento.";
             errBox.classList.remove("hidden");
             return;
           }
@@ -239,8 +274,8 @@ export async function renderVeterinarioPacientesView(
             diagnostico_mascota: diagnostico,
             tratamiento_mascota: tratamiento,
           };
-          if (tempRaw) payload.temperatura_mascota = Number(tempRaw);
-          if (fcRaw) payload.frecuencia_cardiaca = Number(fcRaw);
+          if (tempRaw !== "") payload.temperatura_mascota = temperatura;
+          if (fcRaw !== "") payload.frecuencia_cardiaca = frecuenciaCardiaca;
 
           submitBtn.disabled = true;
           try {
@@ -248,12 +283,13 @@ export async function renderVeterinarioPacientesView(
               await registroService.actualizar(editRecord.id_registro_medico, payload);
               showToast("Registro médico actualizado.", "success");
             } else {
-              payload.id_cita = Number(fd.get("id_cita"));
+              payload.id_cita = parsedCitaId;
               await registroService.crear(payload);
               showToast("Registro médico creado y cita completada.", "success");
             }
             close();
-            await init();
+            await fetchCitas();
+            await loadRecordsForSelected();
           } catch (err) {
             errBox.textContent = err.message;
             errBox.classList.remove("hidden");

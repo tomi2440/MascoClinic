@@ -123,25 +123,36 @@ export async function renderInventarioView(container) {
           errBox.classList.add("hidden");
 
           const fd = new FormData(form);
+          const precioRaw = String(fd.get("precio_producto") ?? "").trim();
+          const stockRaw = String(fd.get("stock_producto") ?? "").trim();
+          const stockMinRaw = String(fd.get("stock_minimo") ?? "").trim();
+          const precio = Number(precioRaw);
+          const stock = Number(stockRaw);
+          const stockMin = Number(stockMinRaw);
+
           const payload = {
             nombre_producto: String(fd.get("nombre_producto") || "").trim(),
             descripcion_producto: String(fd.get("descripcion_producto") || "").trim(),
-            precio_producto: Number(fd.get("precio_producto")),
-            stock_producto: Number(fd.get("stock_producto")),
-            stock_minimo: Number(fd.get("stock_minimo")),
+            precio_producto: precio,
+            stock_producto: stock,
+            stock_minimo: stockMin,
           };
 
           if (
             !payload.nombre_producto ||
             !payload.descripcion_producto ||
-            !payload.precio_producto ||
-            payload.precio_producto <= 0 ||
-            Number.isNaN(payload.stock_producto) ||
-            payload.stock_producto < 0 ||
-            Number.isNaN(payload.stock_minimo) ||
-            payload.stock_minimo < 0
+            precioRaw === "" ||
+            !Number.isFinite(precio) ||
+            precio <= 0 ||
+            stockRaw === "" ||
+            !Number.isInteger(stock) ||
+            stock < 0 ||
+            stockMinRaw === "" ||
+            !Number.isInteger(stockMin) ||
+            stockMin < 0
           ) {
-            errBox.textContent = "Verifica que nombre, descripción, precio (> 0) y stocks (>= 0) sean válidos.";
+            errBox.textContent =
+              "Verifica que nombre, descripción, precio (> 0) y stocks (enteros >= 0) sean válidos.";
             errBox.classList.remove("hidden");
             return;
           }
@@ -201,10 +212,11 @@ export async function renderInventarioView(container) {
           e.preventDefault();
           errBox.classList.add("hidden");
           const fd = new FormData(form);
-          const cantidad = Number(fd.get("cantidad"));
+          const cantidadRaw = String(fd.get("cantidad") ?? "").trim();
+          const cantidad = Number(cantidadRaw);
           const motivo = String(fd.get("motivo") || "").trim();
-          if (!cantidad || cantidad <= 0 || !motivo) {
-            errBox.textContent = "Ingresa una cantidad mayor a 0 y un motivo.";
+          if (cantidadRaw === "" || !Number.isInteger(cantidad) || cantidad <= 0 || !motivo) {
+            errBox.textContent = "Ingresa una cantidad entera mayor a 0 y un motivo.";
             errBox.classList.remove("hidden");
             return;
           }
@@ -226,9 +238,9 @@ export async function renderInventarioView(container) {
     });
   }
 
-  function draw() {
-    const filtered = productos.filter((p) => {
-      const q = searchQuery.trim().toLowerCase();
+  function getFilteredProducts() {
+    const q = searchQuery.trim().toLowerCase();
+    return productos.filter((p) => {
       const matchText =
         !q ||
         p.nombre_producto.toLowerCase().includes(q) ||
@@ -241,7 +253,121 @@ export async function renderInventarioView(container) {
       }
       return true;
     });
+  }
 
+  function renderInventoryTable() {
+    const tableWrap = document.getElementById("inv-table-wrap");
+    if (!tableWrap) return;
+
+    const filtered = getFilteredProducts();
+    tableWrap.innerHTML =
+      filtered.length === 0
+        ? `<div class="empty-state">${icons.box}<h3>No hay productos para mostrar</h3></div>`
+        : `<table class="table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Producto</th>
+                <th>Precio</th>
+                <th>Stock / Mín.</th>
+                <th>Nivel</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered
+                .map((p) => {
+                  const stockBadge =
+                    p.stock_producto === 0
+                      ? `<span class="badge badge-danger">Agotado</span>`
+                      : p.stock_producto <= p.stock_minimo
+                      ? `<span class="badge badge-warning">Stock bajo</span>`
+                      : `<span class="badge badge-success">Óptimo</span>`;
+                  return `
+                    <tr>
+                      <td>#${p.producto_id}</td>
+                      <td>
+                        <div class="font-semibold">${escapeHtml(p.nombre_producto)}</div>
+                        <div class="text-xs text-muted">${escapeHtml(
+                          p.descripcion_producto || ""
+                        )}</div>
+                      </td>
+                      <td class="font-semibold">${formatCurrency(p.precio_producto)}</td>
+                      <td>
+                        <strong>${p.stock_producto}</strong>
+                        <span class="text-xs text-muted">/ mín. ${p.stock_minimo}</span>
+                      </td>
+                      <td>${stockBadge}</td>
+                      <td>
+                        <span class="badge ${p.estado_producto ? "badge-info" : "badge-neutral"}">
+                          ${p.estado_producto ? "Activo" : "Inactivo"}
+                        </span>
+                      </td>
+                      <td>
+                        <div class="flex flex-wrap gap-1">
+                          <button type="button" class="btn btn-success btn-sm" data-restock-prod="${p.producto_id}">
+                            Reponer
+                          </button>
+                          <button type="button" class="btn btn-secondary btn-sm" data-edit-prod="${p.producto_id}">
+                            Editar
+                          </button>
+                          ${
+                            p.estado_producto
+                              ? `<button type="button" class="btn btn-danger btn-sm" data-toggle-prod="${p.producto_id}" data-active="1">
+                                   Desactivar
+                                 </button>`
+                              : `<button type="button" class="btn btn-primary btn-sm" data-toggle-prod="${p.producto_id}" data-active="0">
+                                   Activar
+                                 </button>`
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                })
+                .join("")}
+            </tbody>
+          </table>`;
+
+    tableWrap.querySelectorAll("[data-edit-prod]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const prod = productos.find((p) => p.producto_id === Number(btn.dataset.editProd));
+        if (prod) openProductModal(prod);
+      });
+    });
+
+    tableWrap.querySelectorAll("[data-restock-prod]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const prod = productos.find((p) => p.producto_id === Number(btn.dataset.restockProd));
+        if (prod) openRestockModal(prod);
+      });
+    });
+
+    tableWrap.querySelectorAll("[data-toggle-prod]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = Number(btn.dataset.toggleProd);
+        const isActive = btn.dataset.active === "1";
+        btn.disabled = true;
+        try {
+          if (isActive) {
+            await productoService.desactivar(id);
+            showToast(`Producto #${id} desactivado.`, "info");
+          } else {
+            await productoService.activar(id);
+            showToast(`Producto #${id} activado.`, "success");
+          }
+          await loadAll();
+        } catch (err) {
+          showToast(err.message, "error");
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  function draw() {
     container.innerHTML = `
       <div class="page-header">
         <div>
@@ -296,132 +422,29 @@ export async function renderInventarioView(container) {
       </div>
 
       <div class="card">
-        <div class="table-responsive">
-          ${
-            filtered.length === 0
-              ? `<div class="empty-state">${icons.box}<h3>No hay productos para mostrar</h3></div>`
-              : `<table class="table">
-                  <thead>
-                    <tr>
-                      <th>ID</th>
-                      <th>Producto</th>
-                      <th>Precio</th>
-                      <th>Stock / Mín.</th>
-                      <th>Nivel</th>
-                      <th>Estado</th>
-                      <th>Acciones</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${filtered
-                      .map((p) => {
-                        const stockBadge =
-                          p.stock_producto === 0
-                            ? `<span class="badge badge-danger">Agotado</span>`
-                            : p.stock_producto <= p.stock_minimo
-                            ? `<span class="badge badge-warning">Stock bajo</span>`
-                            : `<span class="badge badge-success">Óptimo</span>`;
-                        return `
-                          <tr>
-                            <td>#${p.producto_id}</td>
-                            <td>
-                              <div class="font-semibold">${escapeHtml(p.nombre_producto)}</div>
-                              <div class="text-xs text-muted">${escapeHtml(
-                                p.descripcion_producto || ""
-                              )}</div>
-                            </td>
-                            <td class="font-semibold">${formatCurrency(p.precio_producto)}</td>
-                            <td>
-                              <strong>${p.stock_producto}</strong>
-                              <span class="text-xs text-muted">/ mín. ${p.stock_minimo}</span>
-                            </td>
-                            <td>${stockBadge}</td>
-                            <td>
-                              <span class="badge ${p.estado_producto ? "badge-info" : "badge-neutral"}">
-                                ${p.estado_producto ? "Activo" : "Inactivo"}
-                              </span>
-                            </td>
-                            <td>
-                              <div class="flex flex-wrap gap-1">
-                                <button type="button" class="btn btn-success btn-sm" data-restock-prod="${p.producto_id}">
-                                  Reponer
-                                </button>
-                                <button type="button" class="btn btn-secondary btn-sm" data-edit-prod="${p.producto_id}">
-                                  Editar
-                                </button>
-                                ${
-                                  p.estado_producto
-                                    ? `<button type="button" class="btn btn-danger btn-sm" data-toggle-prod="${p.producto_id}" data-active="1">
-                                         Desactivar
-                                       </button>`
-                                    : `<button type="button" class="btn btn-primary btn-sm" data-toggle-prod="${p.producto_id}" data-active="0">
-                                         Activar
-                                       </button>`
-                                }
-                              </div>
-                            </td>
-                          </tr>
-                        `;
-                      })
-                      .join("")}
-                  </tbody>
-                </table>`
-          }
-        </div>
+        <div class="table-responsive" id="inv-table-wrap"></div>
       </div>
     `;
 
     document.getElementById("btn-new-product")?.addEventListener("click", () => openProductModal());
     document.getElementById("btn-filter-alerts")?.addEventListener("click", () => {
       filterMode = "alertas";
-      draw();
+      const filterSelect = document.getElementById("inv-filter-mode");
+      if (filterSelect) filterSelect.value = filterMode;
+      renderInventoryTable();
     });
 
     document.getElementById("inv-search")?.addEventListener("input", (e) => {
       searchQuery = e.target.value;
-      draw();
-      const input = document.getElementById("inv-search");
-      input?.focus();
-      input?.setSelectionRange(searchQuery.length, searchQuery.length);
+      renderInventoryTable();
     });
 
     document.getElementById("inv-filter-mode")?.addEventListener("change", (e) => {
       filterMode = e.target.value;
-      draw();
+      renderInventoryTable();
     });
 
-    container.querySelectorAll("[data-edit-prod]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const prod = productos.find((p) => p.producto_id === Number(btn.dataset.editProd));
-        if (prod) openProductModal(prod);
-      });
-    });
-
-    container.querySelectorAll("[data-restock-prod]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const prod = productos.find((p) => p.producto_id === Number(btn.dataset.restockProd));
-        if (prod) openRestockModal(prod);
-      });
-    });
-
-    container.querySelectorAll("[data-toggle-prod]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = Number(btn.dataset.toggleProd);
-        const isActive = btn.dataset.active === "1";
-        try {
-          if (isActive) {
-            await productoService.desactivar(id);
-            showToast(`Producto #${id} desactivado.`, "info");
-          } else {
-            await productoService.activar(id);
-            showToast(`Producto #${id} activado.`, "success");
-          }
-          await loadAll();
-        } catch (err) {
-          showToast(err.message, "error");
-        }
-      });
-    });
+    renderInventoryTable();
   }
 
   await loadAll();
